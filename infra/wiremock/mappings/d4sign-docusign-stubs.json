@@ -3,7 +3,12 @@
     {
       "request": {
         "method": "POST",
-        "urlPathPattern": "/api/v1/(d4sign|docusign)/envelopes"
+        "urlPathPattern": "/api/v1/(d4sign|docusign)/envelopes",
+        "headers": {
+          "Idempotency-Key": {
+            "matches": ".+"
+          }
+        }
       },
       "response": {
         "status": 201,

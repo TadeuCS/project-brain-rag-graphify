@@ -15,6 +15,7 @@ import static com.portfolio.contracts.TestFixtures.props;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -99,5 +100,29 @@ class HttpSignatureProviderClientTest {
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         assertThat(client.getEnvelopeStatus("D4SIGN", "env-9")).isNull();
+    }
+
+    @Test
+    @DisplayName("envia o número do contrato como Idempotency-Key para o provedor deduplicar")
+    void shouldSendIdempotencyKeyHeader() {
+        server.expect(requestTo("http://provider/api/v1/d4sign/envelopes"))
+                .andExpect(header("Idempotency-Key", "CT-001"))
+                .andRespond(withSuccess("{\"envelopeId\":\"env-9\"}", MediaType.APPLICATION_JSON));
+
+        client.createEnvelope(request);
+
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("telefone nulo é omitido do corpo em vez de enviar a string null")
+    void shouldOmitNullRecipientPhone() {
+        server.expect(requestTo("http://provider/api/v1/d4sign/envelopes"))
+                .andExpect(jsonPath("$.recipientPhone").doesNotExist())
+                .andRespond(withSuccess("{\"envelopeId\":\"env-9\"}", MediaType.APPLICATION_JSON));
+
+        client.createEnvelope(new SignatureProviderClient.EnvelopeRequest("D4SIGN", "CT-001", "k.pdf", null));
+
+        server.verify();
     }
 }

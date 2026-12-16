@@ -86,9 +86,15 @@ public class ContractProcessor {
         if (record.getStatus() != ContractStatus.PENDING) {
             return new ProcessingOutcome(record.getStatus(), false);
         }
+        String key = "contracts/" + event.contractNumber() + ".pdf";
+        if (record.getExternalEnvelopeId() != null) {
+            // envelope already created by an earlier attempt whose status update was lost
+            record.markSent(record.getExternalEnvelopeId(), key, now);
+            repository.save(record);
+            return new ProcessingOutcome(ContractStatus.SENT, false);
+        }
         byte[] pdf = event.pdfContent() != null && event.pdfContent().length > 0
                 ? event.pdfContent() : SimplePdfGenerator.generate(event);
-        String key = "contracts/" + event.contractNumber() + ".pdf";
         storage.put(key, pdf);
         String envelopeId = retry.execute(() -> provider.createEnvelope(new SignatureProviderClient.EnvelopeRequest(
                 record.getProvider(), event.contractNumber(), key, record.getRecipientPhone())));

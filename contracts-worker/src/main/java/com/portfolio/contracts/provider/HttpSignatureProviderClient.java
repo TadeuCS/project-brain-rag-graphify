@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -21,13 +22,18 @@ public class HttpSignatureProviderClient implements SignatureProviderClient {
 
     @Override
     public String createEnvelope(EnvelopeRequest request) {
+        Map<String, String> payload = new LinkedHashMap<>();
+        payload.put("contractNumber", request.contractNumber());
+        payload.put("documentKey", request.documentKey());
+        if (request.recipientPhone() != null) {
+            payload.put("recipientPhone", request.recipientPhone());
+        }
         Map<?, ?> body = call(() -> client.post()
                 .uri("/api/v1/{provider}/envelopes", path(request.provider()))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                        "contractNumber", request.contractNumber(),
-                        "documentKey", request.documentKey(),
-                        "recipientPhone", String.valueOf(request.recipientPhone())))
+                // stable per contract: lets the provider deduplicate a retry after a lost response or failed save
+                .header("Idempotency-Key", request.contractNumber())
+                .body(payload)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, res) -> raise(res.getStatusCode()))
                 .body(Map.class));

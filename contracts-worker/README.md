@@ -63,7 +63,12 @@ Variáveis relevantes (veja `application.yml`): `CONTRACTS_SQS_QUEUE_URL`, `CONT
 `CONTRACTS_SQS_MAX_RECEIVE_COUNT` (padrão 3), `CONTRACTS_WEBHOOK_HMAC_SECRET` (obrigatória; vazia rejeita todo webhook),
 `CONTRACT_PROVIDER_URL`, `EVOLUTION_*`. O segredo HMAC nunca é versionado.
 
-Os stubs do provedor ficam em `infra/wiremock/mappings/`. O corpo do webhook esperado é
+Deduplicação no provedor: `createEnvelope` envia o header `Idempotency-Key` com o `contractNumber` (estável entre
+reentregas). Se o envelope for criado e o `save` falhar, o reprocessamento reenvia a mesma chave e o provedor devolve o
+mesmo envelope; se o contrato já tiver `external_envelope_id`, nenhum envelope novo é criado. O telefone nulo é omitido
+do corpo.
+
+Os stubs do provedor ficam em `infra/wiremock/mappings/` (o stub de criação exige o header `Idempotency-Key`). O corpo do webhook esperado é
 `{"envelopeId":"...","status":"SIGNED"}`.
 
 ## Testes

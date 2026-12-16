@@ -226,4 +226,38 @@ class ContractProcessorTest {
                 .satisfies(e -> assertThat(e.getSuppressed()).hasSize(1)
                         .allSatisfy(s -> assertThat(s).hasMessage("redis down")));
     }
+
+    @Test
+    @DisplayName("contrato PENDING que já tem envelope no provedor não cria um segundo envelope")
+    void shouldReuseExistingEnvelopeId() {
+        var rec = new ContractRecord(event().contractId(), "CT-001", "ENTERPRISE", "D4SIGN", "env-old", null,
+                "55", ContractStatus.PENDING, NOW, NOW, NOW.plusSeconds(60));
+        when(repo.findByContractNumber("CT-001")).thenReturn(Optional.of(rec));
+
+        var outcome = processor.process(event());
+
+        assertThat(outcome.status()).isEqualTo(ContractStatus.SENT);
+        assertThat(rec.getExternalEnvelopeId()).isEqualTo("env-old");
+        verify(provider, never()).createEnvelope(any());
+        verify(repo).save(rec);
+    }
+
+    @Test
+    @DisplayName("falha do save após criar o envelope: reprocessar reenvia a mesma chave de deduplicação")
+    void shouldReuseSameDedupKeyWhenSaveFailedAfterEnvelope() {
+        // the failed save left PENDING in the database, so the retry reloads a fresh PENDING record
+        when(repo.findByContractNumber("CT-001")).thenReturn(Optional.of(record(ContractStatus.PENDING)))
+                .thenReturn(Optional.of(record(ContractStatus.PENDING)));
+        when(repo.save(any(ContractRecord.class)))
+                .thenThrow(new IllegalStateException("db down"))
+                .thenAnswer(i -> i.getArgument(0));
+
+        assertThatThrownBy(() -> processor.process(event())).hasMessage("db down");
+        processor.process(event());
+
+        var requests = ArgumentCaptor.forClass(SignatureProviderClient.EnvelopeRequest.class);
+        verify(provider, times(2)).createEnvelope(requests.capture());
+        assertThat(requests.getAllValues()).extracting(SignatureProviderClient.EnvelopeRequest::contractNumber)
+                .containsOnly("CT-001");
+    }
 }
