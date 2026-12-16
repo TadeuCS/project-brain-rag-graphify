@@ -49,7 +49,11 @@ public class ContractProcessor {
             idempotency.complete(event.idempotencyKey());
             return outcome;
         } catch (RuntimeException e) {
-            idempotency.release(event.idempotencyKey());
+            try {
+                idempotency.release(event.idempotencyKey());
+            } catch (RuntimeException releaseFailure) {
+                e.addSuppressed(releaseFailure);
+            }
             throw e;
         }
     }

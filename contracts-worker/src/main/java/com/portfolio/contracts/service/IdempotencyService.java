@@ -26,6 +26,8 @@ public class IdempotencyService {
     private final StringRedisTemplate redis;
     private final IdempotencyKeyRepository repository;
     private final Duration ttl;
+    /** A PROCESSING key older than this belongs to a dead worker (2x the lock TTL) and can be taken over. */
+    private final Duration staleAfter;
     private final Clock clock;
 
     public IdempotencyService(StringRedisTemplate redis, IdempotencyKeyRepository repository,
@@ -33,22 +35,37 @@ public class IdempotencyService {
         this.redis = redis;
         this.repository = repository;
         this.ttl = Duration.ofHours(props.idempotency().ttlHours());
+        this.staleAfter = Duration.ofSeconds(2L * props.lock().ttlSeconds());
         this.clock = clock;
     }
 
     public Claim claim(String key, UUID contractId) {
         if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(redisKey(key), "1", ttl))) {
-            return new Claim(true, repository.findById(key));
+            return duplicateOrTakeover(key);
         }
         try {
             repository.saveAndFlush(new IdempotencyKeyRecord(key, contractId, PROCESSING, Instant.now(clock)));
             return new Claim(false, Optional.empty());
         } catch (DataIntegrityViolationException duplicate) {
-            return new Claim(true, repository.findById(key));
+            return duplicateOrTakeover(key);
         } catch (RuntimeException e) {
             redis.delete(redisKey(key));
             throw e;
         }
+    }
+
+    private Claim duplicateOrTakeover(String key) {
+        var previous = repository.findById(key);
+        var now = Instant.now(clock);
+        var stale = previous.filter(p -> PROCESSING.equals(p.getStatus())
+                && p.getCreatedAt().plus(staleAfter).isBefore(now));
+        if (stale.isEmpty()) {
+            return new Claim(true, previous);
+        }
+        stale.get().restartProcessing(now);
+        repository.saveAndFlush(stale.get());
+        redis.opsForValue().set(redisKey(key), "1", ttl);
+        return new Claim(false, Optional.empty());
     }
 
     public void complete(String key) {

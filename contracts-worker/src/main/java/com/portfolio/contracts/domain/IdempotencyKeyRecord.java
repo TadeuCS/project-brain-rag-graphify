@@ -51,6 +51,11 @@ public class IdempotencyKeyRecord {
         return createdAt;
     }
 
+    public void restartProcessing(Instant now) {
+        this.status = "PROCESSING";
+        this.createdAt = now;
+    }
+
     public void setStatus(String status) {
         this.status = status;
     }

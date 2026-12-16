@@ -126,4 +126,57 @@ class IdempotencyServiceTest {
 
         verify(repo, never()).delete(any());
     }
+
+    @Test
+    @DisplayName("chave PROCESSING antiga (worker morreu) é reassumida")
+    void shouldTakeOverStaleProcessingKey() {
+        var stale = new IdempotencyKeyRecord("k1", ID, "PROCESSING", NOW.minusSeconds(61));
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(false);
+        when(repo.findById("k1")).thenReturn(Optional.of(stale));
+
+        var claim = service.claim("k1", ID);
+
+        assertThat(claim.duplicate()).isFalse();
+        assertThat(stale.getCreatedAt()).isEqualTo(NOW);
+        verify(repo).saveAndFlush(stale);
+        verify(ops).set("contracts:idem:k1", "1", Duration.ofHours(24));
+    }
+
+    @Test
+    @DisplayName("chave PROCESSING recente continua bloqueando")
+    void shouldKeepBlockingRecentProcessingKey() {
+        var recent = new IdempotencyKeyRecord("k1", ID, "PROCESSING", NOW.minusSeconds(59));
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(false);
+        when(repo.findById("k1")).thenReturn(Optional.of(recent));
+
+        var claim = service.claim("k1", ID);
+
+        assertThat(claim.duplicate()).isTrue();
+        assertThat(recent.getCreatedAt()).isEqualTo(NOW.minusSeconds(59));
+        verify(repo, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("chave PROCESSING antiga detectada pela constraint do Postgres também é reassumida")
+    void shouldTakeOverStaleKeyFoundByConstraint() {
+        var stale = new IdempotencyKeyRecord("k1", ID, "PROCESSING", NOW.minusSeconds(3600));
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(true);
+        when(repo.saveAndFlush(any(IdempotencyKeyRecord.class)))
+                .thenThrow(new DataIntegrityViolationException("dup"))
+                .thenAnswer(i -> i.getArgument(0));
+        when(repo.findById("k1")).thenReturn(Optional.of(stale));
+
+        assertThat(service.claim("k1", ID).duplicate()).isFalse();
+        assertThat(stale.getCreatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    @DisplayName("chave COMPLETED antiga nunca é reassumida")
+    void shouldNeverTakeOverCompletedKey() {
+        var done = new IdempotencyKeyRecord("k1", ID, "COMPLETED", NOW.minusSeconds(999999));
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(false);
+        when(repo.findById("k1")).thenReturn(Optional.of(done));
+
+        assertThat(service.claim("k1", ID).duplicate()).isTrue();
+    }
 }

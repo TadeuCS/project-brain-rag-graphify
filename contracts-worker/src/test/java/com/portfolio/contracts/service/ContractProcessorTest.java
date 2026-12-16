@@ -213,4 +213,17 @@ class ContractProcessorTest {
         assertThat(signed.getStatus()).isEqualTo(ContractStatus.SIGNED);
         verify(repo, never()).save(any());
     }
+
+    @Test
+    @DisplayName("falha no release não mascara o erro original e fica como suprimida")
+    void shouldNotMaskOriginalErrorWhenReleaseFails() {
+        when(repo.findByContractNumber("CT-001")).thenReturn(Optional.of(record(ContractStatus.PENDING)));
+        doThrow(new IllegalStateException("S3 down")).when(storage).put(any(), any());
+        doThrow(new IllegalStateException("redis down")).when(idempotency).release("idem-1");
+
+        assertThatThrownBy(() -> processor.process(event()))
+                .hasMessage("S3 down")
+                .satisfies(e -> assertThat(e.getSuppressed()).hasSize(1)
+                        .allSatisfy(s -> assertThat(s).hasMessage("redis down")));
+    }
 }
