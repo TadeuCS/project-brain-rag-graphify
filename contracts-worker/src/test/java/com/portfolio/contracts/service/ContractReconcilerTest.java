@@ -2,6 +2,7 @@ package com.portfolio.contracts.service;
 
 import com.portfolio.contracts.domain.ContractRecord;
 import com.portfolio.contracts.domain.ContractStatus;
+import com.portfolio.contracts.provider.ProviderRejectedException;
 import com.portfolio.contracts.provider.ProviderUnavailableException;
 import com.portfolio.contracts.provider.SignatureProviderClient;
 import com.portfolio.contracts.repository.ContractRecordRepository;
@@ -122,5 +123,27 @@ class ContractReconcilerTest {
         when(repo.findByStatusIn(any())).thenReturn(List.of());
         reconciler.reconcile();
         verify(repo).findByStatusIn(any());
+    }
+
+    @Test
+    @DisplayName("provedor rejeita a consulta (4xx) e o contrato vencido ainda expira")
+    void shouldExpireOverdueWhenProviderRejectsStatusQuery() {
+        var r = rec(ContractStatus.SENT, true);
+        when(repo.findByStatusIn(any())).thenReturn(List.of(r));
+        when(provider.getEnvelopeStatus(any(), any())).thenThrow(new ProviderRejectedException("404"));
+        when(statusService.apply(r.getId(), ContractStatus.EXPIRED)).thenReturn(true);
+
+        assertThat(reconciler.reconcileAll()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("provedor indisponível (5xx) mantém o fail-safe e não expira o contrato vencido")
+    void shouldNotExpireOverdueWhenProviderUnavailable() {
+        var r = rec(ContractStatus.SENT, true);
+        when(repo.findByStatusIn(any())).thenReturn(List.of(r));
+        when(provider.getEnvelopeStatus(any(), any())).thenThrow(new ProviderUnavailableException("503", null));
+
+        assertThat(reconciler.reconcileAll()).isZero();
+        verify(statusService, never()).apply(any(), any());
     }
 }
