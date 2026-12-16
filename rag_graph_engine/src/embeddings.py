@@ -18,6 +18,7 @@ EMBEDDING_DIMENSIONS = 384  # must match vector(384) in infra/postgres/init.sql
 
 class EmbeddingProvider(ABC):
     dimensions: int = EMBEDDING_DIMENSIONS
+    name: str = "unnamed"  # model name/version; part of the content hash, so changing it reindexes
 
     @abstractmethod
     def embed(self, text: str) -> list[float]:
@@ -26,6 +27,8 @@ class EmbeddingProvider(ABC):
 
 class HashingEmbeddingProvider(EmbeddingProvider):
     """Signed feature hashing of tokens: bag-of-words cosine, no model download."""
+
+    name = "hashing-v1"
 
     def embed(self, text: str) -> list[float]:
         vec = [0.0] * self.dimensions

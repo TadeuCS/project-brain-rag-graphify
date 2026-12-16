@@ -20,8 +20,9 @@ class VectorRecord:
     embedding: list[float]
 
 
-def content_hash(content: str) -> str:
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+def content_hash(*parts: str) -> str:
+    """SHA-256 over the parts (model name, title, content...), NUL-separated."""
+    return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
 
 
 def _dot(a: list[float], b: list[float]) -> float:
