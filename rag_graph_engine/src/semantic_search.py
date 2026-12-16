@@ -129,7 +129,7 @@ def to_vector_records(
             source_path=d.source_path,
             version=d.version,
             content=d.content,
-            content_hash=content_hash(d.content),
+            content_hash=content_hash(embedder.name, d.title, d.content),
             embedding=embedder.embed(f"{d.title} {d.content}"),
         )
         for d in documents
@@ -148,6 +148,8 @@ class HybridSemanticSearchEngine:
         vector_store: VectorStore | None = None,
         rrf_k: int = RRF_K,
     ) -> None:
+        if bm25_weight <= 0 or vector_weight <= 0:
+            raise ValueError("RRF weights must be greater than zero")
         self.features_dir = Path(features_dir)
         self.bm25_weight = bm25_weight
         self.vector_weight = vector_weight
