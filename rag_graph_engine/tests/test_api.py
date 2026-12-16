@@ -79,3 +79,27 @@ def test_http_server_serves_json_with_cors():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_http_server_hides_internal_errors():
+    """Exceção no roteador vira 500 genérico, sem traceback para o cliente."""
+
+    def boom(_target):
+        raise RuntimeError("segredo interno")
+
+    server = make_server(boom, host="127.0.0.1", port=0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/search?q=x")
+            raise AssertionError("esperava HTTPError 500")
+        except urllib.error.HTTPError as err:
+            assert err.code == 500
+            body = err.read().decode()
+            assert json.loads(body) == {"error": "internal error"}
+            assert "segredo" not in body and "Traceback" not in body
+    finally:
+        server.shutdown()
+        server.server_close()

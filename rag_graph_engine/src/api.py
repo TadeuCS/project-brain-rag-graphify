@@ -79,7 +79,10 @@ def build_router(engine: HybridSemanticSearchEngine) -> Router:
 def make_server(router: Router, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 - stdlib naming
-            status, body = router(self.path)
+            try:
+                status, body = router(self.path)
+            except Exception:  # noqa: BLE001 - never leak internals to the client
+                status, body = 500, {"error": "internal error"}
             payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
