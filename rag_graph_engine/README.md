@@ -42,7 +42,22 @@ curl 'localhost:8000/graph/subgraph?node=feature:contract-signing&depth=2'
 ```
 
 O `infra/postgres/init.sql` ganhou `doc_id` (único) e `content_hash` em `rag_feature_embeddings`, mais um
-índice HNSW de cosseno. Em bancos já criados, aplique as colunas com `ALTER TABLE` manualmente.
+índice HNSW de cosseno.
+
+**Migração de volumes antigos:** `CREATE TABLE IF NOT EXISTS` não altera tabela existente, então o `init.sql`
+também executa `ALTER TABLE ... ADD COLUMN IF NOT EXISTS doc_id/content_hash` e cria o índice único
+`uq_rag_feature_embeddings_doc_id` (sem `NOT NULL`, pois linhas antigas ficam nulas até reindexar). O
+`init.sql` só roda na criação do volume: em um banco existente, aplique-o manualmente
+(`psql -f infra/postgres/init.sql`). Alternativa para ambientes descartáveis: `docker compose down -v` e subir
+de novo (apaga os dados).
+
+O `content_hash` inclui nome/versão do `EmbeddingProvider` e o título, então trocar o modelo reindexa tudo.
+
+## Segurança
+
+- A API envia `Access-Control-Allow-Origin: *`: restrinja a origem permitida em produção.
+- Prefira `DATABASE_URL` a `--dsn`: argumentos de linha de comando aparecem no `ps`.
+- Erros internos devolvem apenas `{"error": "internal error"}` (HTTP 500), sem traceback.
 
 ## Avaliação
 
