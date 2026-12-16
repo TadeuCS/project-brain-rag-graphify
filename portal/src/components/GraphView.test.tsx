@@ -15,19 +15,19 @@ describe('visao do grafo de conhecimento', () => {
     render(<GraphView client={fakeClient({ getGraph })} />);
     expect(await screen.findByRole('alert')).toHaveTextContent(/boom/);
     await userEvent.click(screen.getByRole('button', { name: /tentar novamente/i }));
-    expect(await screen.findByText(/nenhum no/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nenhum n[oó]/i)).toBeInTheDocument();
     expect(getGraph).toHaveBeenCalledTimes(2);
   });
 
   it('mostra estado vazio quando nao ha nos', async () => {
     render(<GraphView client={fakeClient({ getGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [] }) })} />);
-    expect(await screen.findByText(/nenhum no/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nenhum n[oó]/i)).toBeInTheDocument();
   });
 
   it('filtra por tipo de no', async () => {
     render(<GraphView client={fakeClient()} />);
     await screen.findByRole('button', { name: /ContractProcessor/ });
-    await userEvent.click(screen.getByRole('checkbox', { name: /servico/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /servi[cç]o/i }));
     expect(screen.queryByRole('button', { name: /ContractProcessor/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Multa contratual/ })).toBeInTheDocument();
   });
