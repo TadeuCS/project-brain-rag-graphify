@@ -3,22 +3,26 @@ import type { Contract, GraphResponse, SearchResponse } from '../api/types';
 
 export const graph: GraphResponse = {
   nodes: [
-    { id: 'feature:contracts', type: 'feature', label: 'Contratos', file: 'domain/features/contracts/spec.md' },
-    { id: 'rule:penalty', type: 'rule', label: 'Multa contratual', file: 'domain/features/contracts/rules.yaml', version: 'v3', description: 'Enterprise paga 10%.' },
-    { id: 'service:worker', type: 'service', label: 'ContractProcessor' },
-    { id: 'table:contracts', type: 'table', label: 'contracts' },
+    { id: 'feature:contract-signing', node_type: 'Feature', label: 'Contratos', metadata: { file: 'domain/features/contract-signing/spec.md', version: '1.2.0' } },
+    { id: 'rule:CS-PENALTY-ENTERPRISE', node_type: 'BusinessRule', label: 'Multa contratual', metadata: { file: 'domain/features/contract-signing/rules.yaml', version: '1.2.0', description: 'Enterprise paga 10%.' } },
+    { id: 'service:worker', node_type: 'JavaService', label: 'ContractProcessor', metadata: {} },
+    { id: 'table:contracts', node_type: 'PostgresTable', label: 'contracts', metadata: {} },
   ],
   edges: [
-    { source: 'feature:contracts', target: 'rule:penalty', label: 'HAS_RULE' },
-    { source: 'rule:penalty', target: 'service:worker' },
-    { source: 'service:worker', target: 'table:contracts' },
+    { source: 'feature:contract-signing', target: 'rule:CS-PENALTY-ENTERPRISE', relation: 'HAS_RULE' },
+    { source: 'rule:CS-PENALTY-ENTERPRISE', target: 'service:worker', relation: 'IMPLEMENTED_BY' },
+    { source: 'service:worker', target: 'table:contracts', relation: 'WRITES' },
   ],
 };
 
 export const search: SearchResponse = {
   query: 'multa',
   results: [
-    { id: 'rule:penalty', title: 'Multa contratual', snippet: 'Enterprise paga 10% de multa.', score: 0.82, bm25: 4.2, vector: 0.71, citation: { file: 'domain/features/contracts/rules.yaml', rule: 'penalty', version: 'v3' } },
+    {
+      doc_id: 'rule:CS-PENALTY-ENTERPRISE', feature_id: 'contract-signing', title: 'Multa contratual', snippet: 'Enterprise paga 10% de multa.',
+      score: 0.82, bm25_score: 0.9, vector_score: 0.71,
+      citation: { file: 'domain/features/contract-signing/rules.yaml', rule_id: 'CS-PENALTY-ENTERPRISE', version: '1.2.0', text: '[domain/features/contract-signing/rules.yaml | rule=CS-PENALTY-ENTERPRISE | v1.2.0]' },
+    },
   ],
 };
 

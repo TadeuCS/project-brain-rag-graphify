@@ -4,7 +4,7 @@ import { handle } from '../../mock/app.mjs';
 
 // Snapshot de rag_graph_engine/openapi.yaml (branch feat/phase-3b-hybrid-search).
 // Parse simples: o arquivo usa `required: [a, b]` em uma linha por schema.
-const yaml = readFileSync(new URL('./openapi.snapshot.yaml', import.meta.url), 'utf8');
+const yaml = readFileSync('src/test/openapi.snapshot.yaml', 'utf8');
 
 function requiredKeys(schema: string): string[] {
   const block = yaml.split(/^ {4}(?=\w+:\s*$)/m).find((b) => b.startsWith(`${schema}:`));
@@ -72,6 +72,7 @@ describe('contrato openapi do engine', () => {
   });
 
   it('mock respeita top_k', () => {
-    expect((handle('/search?q=regra&top_k=1').body as typeof search).results).toHaveLength(1);
+    expect((handle('/search?q=contrat').body as typeof search).results).toHaveLength(2);
+    expect((handle('/search?q=contrat&top_k=1').body as typeof search).results).toHaveLength(1);
   });
 });
