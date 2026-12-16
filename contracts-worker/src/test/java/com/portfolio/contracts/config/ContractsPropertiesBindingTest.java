@@ -33,6 +33,10 @@ class ContractsPropertiesBindingTest {
         assertThat(props.idempotency().ttlHours()).isEqualTo(24);
         assertThat(props.retry().maxAttempts()).isEqualTo(3);
         assertThat(props.signatureTtlDays()).isEqualTo(7);
+        assertThat(props.provider().connectTimeoutMs()).isEqualTo(5000);
+        assertThat(props.provider().readTimeoutMs()).isEqualTo(10000);
+        assertThat(props.evolutionApi().connectTimeoutMs()).isEqualTo(5000);
+        assertThat(props.evolutionApi().readTimeoutMs()).isEqualTo(10000);
         assertThat(props.reconciler().cron()).isEqualTo("0 */5 * * * *");
     }
 }

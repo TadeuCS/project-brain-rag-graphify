@@ -3,7 +3,6 @@ package com.portfolio.contracts.provider;
 import com.portfolio.contracts.config.ContractsProperties;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
@@ -11,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-@Component
 public class HttpSignatureProviderClient implements SignatureProviderClient {
 
     private final RestClient client;

@@ -2,13 +2,11 @@ package com.portfolio.contracts.notification;
 
 import com.portfolio.contracts.config.ContractsProperties;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
 /** Sends WhatsApp messages through Evolution API. */
-@Component
 public class EvolutionApiClient {
 
     private final RestClient client;

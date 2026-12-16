@@ -1,9 +1,12 @@
 package com.portfolio.contracts.config;
 
+import com.portfolio.contracts.notification.EvolutionApiClient;
+import com.portfolio.contracts.provider.HttpSignatureProviderClient;
 import com.portfolio.contracts.service.RetryExecutor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.sqs.SqsClient;
@@ -36,6 +39,20 @@ public class AppConfig {
                 .endpointOverride(URI.create(props.aws().endpoint()))
                 .region(Region.of(props.aws().region()))
                 .build();
+    }
+
+    @Bean
+    HttpSignatureProviderClient signatureProviderClient(RestClient.Builder builder, ContractsProperties props) {
+        var cfg = props.provider();
+        return new HttpSignatureProviderClient(
+                HttpTimeouts.apply(builder, cfg.connectTimeoutMs(), cfg.readTimeoutMs()), props);
+    }
+
+    @Bean
+    EvolutionApiClient evolutionApiClient(RestClient.Builder builder, ContractsProperties props) {
+        var cfg = props.evolutionApi();
+        return new EvolutionApiClient(
+                HttpTimeouts.apply(builder, cfg.connectTimeoutMs(), cfg.readTimeoutMs()), props);
     }
 
     @Bean

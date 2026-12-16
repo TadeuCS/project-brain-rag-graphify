@@ -63,6 +63,11 @@ Variáveis relevantes (veja `application.yml`): `CONTRACTS_SQS_QUEUE_URL`, `CONT
 `CONTRACTS_SQS_MAX_RECEIVE_COUNT` (padrão 3), `CONTRACTS_WEBHOOK_HMAC_SECRET` (obrigatória; vazia rejeita todo webhook),
 `CONTRACT_PROVIDER_URL`, `EVOLUTION_*`. O segredo HMAC nunca é versionado.
 
+Timeouts HTTP: `contracts.provider.connect-timeout-ms` / `read-timeout-ms` e `contracts.evolution-api.*` (padrão 5s e 10s).
+Na inicialização, `RedisContractLock` valida que `max-attempts x (connect + read) + backoff` do provedor seja menor que
+`contracts.lock.ttl-seconds` (padrão: 3 x 15s + 0,6s = 45,6s < 60s); caso contrário a aplicação não sobe, pois o lock
+expiraria no meio da chamada e outro worker poderia processar o mesmo contrato.
+
 Deduplicação no provedor: `createEnvelope` envia o header `Idempotency-Key` com o `contractNumber` (estável entre
 reentregas). Se o envelope for criado e o `save` falhar, o reprocessamento reenvia a mesma chave e o provedor devolve o
 mesmo envelope; se o contrato já tiver `external_envelope_id`, nenhum envelope novo é criado. O telefone nulo é omitido

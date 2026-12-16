@@ -18,10 +18,22 @@ public record ContractsProperties(
                       String dlqUrl, int maxReceiveCount, int waitTimeSeconds) {
     }
 
-    public record Provider(String baseUrl) {
+    public static final int DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
+    public static final int DEFAULT_READ_TIMEOUT_MS = 10_000;
+
+    public record Provider(String baseUrl, int connectTimeoutMs, int readTimeoutMs) {
+        public Provider {
+            connectTimeoutMs = connectTimeoutMs > 0 ? connectTimeoutMs : DEFAULT_CONNECT_TIMEOUT_MS;
+            readTimeoutMs = readTimeoutMs > 0 ? readTimeoutMs : DEFAULT_READ_TIMEOUT_MS;
+        }
     }
 
-    public record EvolutionApi(String baseUrl, String apiKey, String instance) {
+    public record EvolutionApi(String baseUrl, String apiKey, String instance, int connectTimeoutMs,
+                               int readTimeoutMs) {
+        public EvolutionApi {
+            connectTimeoutMs = connectTimeoutMs > 0 ? connectTimeoutMs : DEFAULT_CONNECT_TIMEOUT_MS;
+            readTimeoutMs = readTimeoutMs > 0 ? readTimeoutMs : DEFAULT_READ_TIMEOUT_MS;
+        }
     }
 
     public record Idempotency(int ttlHours) {

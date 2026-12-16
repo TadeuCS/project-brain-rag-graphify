@@ -22,8 +22,8 @@ public final class TestFixtures {
         return new ContractsProperties(
                 new ContractsProperties.Aws("http://aws", "us-east-1", "bucket", "http://q/main",
                         "http://q/dlq", 3, 0),
-                new ContractsProperties.Provider("http://provider"),
-                new ContractsProperties.EvolutionApi("http://evolution", "key", "bot"),
+                new ContractsProperties.Provider("http://provider", 1000, 2000),
+                new ContractsProperties.EvolutionApi("http://evolution", "key", "bot", 1000, 2000),
                 new ContractsProperties.Idempotency(24),
                 new ContractsProperties.Reconciler("0 */5 * * * *"),
                 new ContractsProperties.Webhook("s3cret"),

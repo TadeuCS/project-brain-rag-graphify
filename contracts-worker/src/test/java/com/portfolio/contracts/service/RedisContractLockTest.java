@@ -67,4 +67,16 @@ class RedisContractLockTest {
         })).isInstanceOf(IllegalStateException.class);
         verify(redis).execute(any(RedisScript.class), anyList(), any());
     }
+
+    @Test
+    @DisplayName("TTL do lock menor que o orçamento de timeouts do provedor impede a inicialização")
+    void shouldFailStartupWhenTtlBelowTimeoutBudget() {
+        var p = props();
+        var tight = new com.portfolio.contracts.config.ContractsProperties(p.aws(), p.provider(), p.evolutionApi(),
+                p.idempotency(), p.reconciler(), p.webhook(), p.retry(),
+                new com.portfolio.contracts.config.ContractsProperties.Lock(5), p.signatureTtlDays());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new RedisContractLock(redis, tight))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

@@ -25,10 +25,14 @@ contracts:
     wait-time-seconds: 10
   provider:
     base-url: ${CONTRACT_PROVIDER_URL:http://localhost:8089}
+    connect-timeout-ms: ${CONTRACT_PROVIDER_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${CONTRACT_PROVIDER_READ_TIMEOUT_MS:10000}
   evolution-api:
     base-url: ${EVOLUTION_API_URL:http://localhost:8080}
     api-key: ${EVOLUTION_API_KEY:dev-evolution-api-key}
     instance: ${EVOLUTION_INSTANCE:contracts-bot}
+    connect-timeout-ms: ${EVOLUTION_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${EVOLUTION_READ_TIMEOUT_MS:10000}
   idempotency:
     ttl-hours: 24
   reconciler:

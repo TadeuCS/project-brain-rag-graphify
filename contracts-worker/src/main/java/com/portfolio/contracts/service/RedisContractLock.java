@@ -1,6 +1,7 @@
 package com.portfolio.contracts.service;
 
 import com.portfolio.contracts.config.ContractsProperties;
+import com.portfolio.contracts.config.TimeoutBudget;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,7 @@ public class RedisContractLock implements ContractLock {
     private final Duration ttl;
 
     public RedisContractLock(StringRedisTemplate redis, ContractsProperties props) {
+        TimeoutBudget.validate(props);
         this.redis = redis;
         this.ttl = Duration.ofSeconds(props.lock().ttlSeconds());
     }
