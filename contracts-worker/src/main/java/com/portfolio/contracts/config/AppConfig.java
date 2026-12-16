@@ -1,0 +1,47 @@
+package com.portfolio.contracts.config;
+
+import com.portfolio.contracts.service.RetryExecutor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.sqs.SqsClient;
+
+import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+
+@Configuration
+@EnableConfigurationProperties(ContractsProperties.class)
+public class AppConfig {
+
+    @Bean
+    Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
+    S3Client s3Client(ContractsProperties props) {
+        return S3Client.builder()
+                .endpointOverride(URI.create(props.aws().endpoint()))
+                .region(Region.of(props.aws().region()))
+                .forcePathStyle(true)
+                .build();
+    }
+
+    @Bean
+    SqsClient sqsClient(ContractsProperties props) {
+        return SqsClient.builder()
+                .endpointOverride(URI.create(props.aws().endpoint()))
+                .region(Region.of(props.aws().region()))
+                .build();
+    }
+
+    @Bean
+    RetryExecutor retryExecutor(ContractsProperties props) {
+        var retry = props.retry();
+        return new RetryExecutor(retry.maxAttempts(), Duration.ofMillis(retry.initialBackoffMs()),
+                retry.multiplier(), RetryExecutor.threadSleeper());
+    }
+}
