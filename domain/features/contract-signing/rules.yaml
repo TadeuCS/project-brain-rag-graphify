@@ -1,0 +1,54 @@
+feature: contract-signing
+version: "1.2.0"
+owner: core-contracts-team
+java_services:
+  - ContractSigningService
+  - IdempotencyService
+  - PendingContractsReconcilerJob
+postgres_tables:
+  - contract_records
+  - contract_idempotency_keys
+sqs_queues:
+  - contract-signing-events
+  - contract-signing-events-dlq
+contract_providers:
+  - D4Sign
+  - DocuSign
+rules:
+  - id: CS-PENALTY-ENTERPRISE
+    name: Multa Contratual Cliente Enterprise
+    category: penalty
+    tier: ENTERPRISE
+    penalty_percentage: 2.0
+    grace_period_days: 5
+    description: "Multa rescisoria ou por atraso de 2.0% sobre o valor mensal para clientes Enterprise, com carencia de 5 dias uteis."
+  - id: CS-PENALTY-STANDARD
+    name: Multa Contratual Cliente Standard/Starter
+    category: penalty
+    tier: STANDARD
+    penalty_percentage: 5.0
+    grace_period_days: 2
+    description: "Multa contratual de 5.0% sobre o valor da parcela para planos Standard/Starter, com carencia de 2 dias uteis."
+  - id: CS-SLA-SIGNING
+    name: SLA de Envio e Assinatura de Contrato
+    category: sla
+    tier: ALL
+    max_dispatch_seconds: 15
+    envelope_expiration_hours: 72
+    reconcile_cron_minutes: 5
+    description: "O worker deve despachar o contrato para S3 e provedor em ate 15s; envelopes expiram em 72h com reconciliacao a cada 5 minutos."
+  - id: CS-IDEMPOTENCY-TTL
+    name: Janela de Idempotencia Distribuida
+    category: resilience
+    tier: ALL
+    redis_ttl_hours: 24
+    postgres_unique_constraint: true
+    description: "Toda requisicao SQS exige Idempotency-Key valida no Redis (TTL 24h) e persistida com constraint unica no Postgres."
+  - id: CS-NOTIFY-CHANNELS
+    name: Canais de Notificacao de Assinatura
+    category: notification
+    tier: ALL
+    primary_channel: WHATSAPP_EVOLUTION_API
+    fallback_channel: EMAIL_SES
+    webhook_retry_attempts: 3
+    description: "Notificacoes de envio e confirmacao de assinatura usam Evolution API (WhatsApp) como canal primario e Email SES como fallback."

@@ -1,0 +1,15 @@
+version: 2
+
+secret:
+  ignored_paths:
+    - "**/tests/**"
+    - "**/infra/wiremock/**"
+    - "**/*.md"
+    - "docker-compose.yml"
+  ignored_matches:
+    - name: LocalStack test credentials
+      match: test
+    - name: Local dev database password
+      match: brain_dev_password
+    - name: Local dev Evolution API key
+      match: dev-evolution-api-key

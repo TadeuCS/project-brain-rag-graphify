@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: contracts-worker
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/project_brain}
+    username: ${POSTGRES_USER:brain_user}
+    password: ${POSTGRES_PASSWORD:brain_dev_password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+contracts:
+  aws:
+    endpoint: ${AWS_ENDPOINT:http://localhost:4566}
+    region: ${AWS_REGION:us-east-1}
+    s3-bucket: ${CONTRACTS_S3_BUCKET:contracts-documents-bucket}
+    sqs-queue-url: ${CONTRACTS_SQS_QUEUE_URL:http://localhost:4566/000000000000/contract-signing-events}
+  provider:
+    base-url: ${CONTRACT_PROVIDER_URL:http://localhost:8089}
+  evolution-api:
+    base-url: ${EVOLUTION_API_URL:http://localhost:8080}
+    api-key: ${EVOLUTION_API_KEY:dev-evolution-api-key}
+    instance: ${EVOLUTION_INSTANCE:contracts-bot}
+  idempotency:
+    ttl-hours: 24
+  reconciler:
+    cron: "0 */5 * * * *"

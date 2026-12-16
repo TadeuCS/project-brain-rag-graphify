@@ -1,0 +1,36 @@
+feature: rag-governance
+version: "1.0.0"
+owner: ai-platform-team
+java_services:
+  - ContractSigningService
+postgres_tables:
+  - rag_feature_embeddings
+sqs_queues:
+  - contract-signing-events
+contract_providers:
+  - D4Sign
+  - DocuSign
+rules:
+  - id: RAG-HYBRID-WEIGHTS
+    name: Pesos da Busca Semantica Hibrida
+    category: retrieval
+    tier: ALL
+    bm25_weight: 0.45
+    vector_weight: 0.55
+    top_k_default: 5
+    description: "Combina 45% de score lexical BM25 com 55% de similaridade vetorial cosseno para equilibrar termos exatos e semantica."
+  - id: RAG-CITATION-REQUIRED
+    name: Obrigatoriedade de Citacao de Fonte
+    category: governance
+    tier: ALL
+    require_source_path: true
+    require_rule_version: true
+    min_confidence_score: 0.15
+    description: "Todo resultado retornado pelo motor RAG deve incluir caminho do arquivo, ID da regra e versao."
+  - id: RAG-GRAPHIFY-DEPTH
+    name: Profundidade de Subgrafo Graphify
+    category: graph
+    tier: ALL
+    max_traversal_hops: 3
+    include_downstream_infra: true
+    description: "Extrai subgrafos ate 3 saltos ligando Feature, BusinessRule, JavaService, PostgresTable, SqsQueue e ContractProvider."

@@ -1,0 +1,38 @@
+{
+  "mappings": [
+    {
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/api/v1/(d4sign|docusign)/envelopes"
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "envelopeId": "env-{{randomValue type='UUID'}}",
+          "status": "SENT",
+          "provider": "SANDBOX_MOCK"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/api/v1/(d4sign|docusign)/envelopes/.*"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "envelopeId": "{{request.pathSegments.[3]}}",
+          "status": "SIGNED",
+          "signedAt": "2026-12-18T14:30:00Z"
+        }
+      }
+    }
+  ]
+}
