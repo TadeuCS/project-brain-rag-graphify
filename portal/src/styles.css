@@ -1,14 +1,14 @@
 :root {
-  --bg: #f6f5f1; --surface: #ffffff; --text: #1c2024; --muted: #55606b; --border: #d9d6cc;
+  --bg: #f6f5f1; --surface: #ffffff; --text: #1c2024; --muted: #55606b; --border: #d9d6cc; --field-border: #767c84;
   --accent: #0b6b5d; --accent-text: #ffffff; --danger: #a4262c; --focus: #1d4ed8;
-  --feature: #0b6b5d; --rule: #8a4b08; --service: #1d4ed8; --table: #6b3fa0; --event: #a4262c; --provider: #3d5a00;
+  --Feature: #0b6b5d; --BusinessRule: #8a4b08; --JavaService: #1d4ed8; --PostgresTable: #6b3fa0; --SqsQueue: #a4262c; --ContractProvider: #3d5a00;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --bg: #12161a; --surface: #1b2127; --text: #e8ebee; --muted: #a2adb8; --border: #2f3a44;
+  --bg: #12161a; --surface: #1b2127; --text: #e8ebee; --muted: #a2adb8; --border: #2f3a44; --field-border: #6b7885;
   --accent: #3ec9b0; --accent-text: #0a1713; --danger: #ff8a8f; --focus: #8ab4ff;
-  --feature: #3ec9b0; --rule: #f0a95b; --service: #8ab4ff; --table: #c4a1f0; --event: #ff8a8f; --provider: #b7d96a;
+  --Feature: #3ec9b0; --BusinessRule: #f0a95b; --JavaService: #8ab4ff; --PostgresTable: #c4a1f0; --SqsQueue: #ff8a8f; --ContractProvider: #b7d96a;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -36,11 +36,12 @@ h2 { margin: 0 0 16px; font-size: 22px; letter-spacing: -0.015em; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 0; padding: 0; margin: 0 0 16px; }
 .filters legend { font-weight: 600; margin-bottom: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); border-left: 6px solid var(--c); }
-.type-feature { --c: var(--feature); } .type-rule { --c: var(--rule); } .type-service { --c: var(--service); }
-.type-table { --c: var(--table); } .type-event { --c: var(--event); } .type-provider { --c: var(--provider); }
-select, input[type='search'] { font: inherit; padding: 9px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.type-Feature { --c: var(--Feature); } .type-BusinessRule { --c: var(--BusinessRule); } .type-JavaService { --c: var(--JavaService); }
+.type-PostgresTable { --c: var(--PostgresTable); } .type-SqsQueue { --c: var(--SqsQueue); } .type-ContractProvider { --c: var(--ContractProvider); }
+select, input[type='search'] { font: inherit; padding: 9px 12px; min-height: 44px; border: 1px solid var(--field-border); border-radius: 8px; background: var(--surface); color: var(--text); }
 .graph-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-.graph-scroll { overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.graph-scroll svg { display: block; width: 100%; min-width: 720px; height: auto; }
+.graph-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .edge { fill: none; stroke: var(--muted); stroke-width: 1.5; opacity: 0.6; }
 .node { cursor: pointer; }
 .node rect { fill: var(--surface); stroke: var(--c); stroke-width: 2; }

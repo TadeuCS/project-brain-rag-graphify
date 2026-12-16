@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type ApiClient } from './api/client';
 import { ContractsView } from './components/ContractsView';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { GraphView } from './components/GraphView';
 import { SearchView } from './components/SearchView';
 
@@ -12,8 +13,18 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 
 type Theme = 'light' | 'dark';
-const initialTheme = (): Theme =>
-  (localStorage.getItem('theme') as Theme | null) ?? (matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const isTheme = (v: unknown): v is Theme => v === 'light' || v === 'dark';
+
+function initialTheme(): Theme {
+  try {
+    const stored = localStorage.getItem('theme');
+    if (isTheme(stored)) return stored;
+  } catch {
+    /* armazenamento bloqueado: usa a preferencia do sistema */
+  }
+  const dark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return dark ? 'dark' : 'light';
+}
 
 export function App({ client = api }: { client?: ApiClient }) {
   const [tab, setTab] = useState<TabId>('graph');
@@ -25,7 +36,11 @@ export function App({ client = api }: { client?: ApiClient }) {
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
-    localStorage.setItem('theme', next);
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      /* sem persistencia, o tema vale so na sessao */
+    }
     setTheme(next);
   };
 
@@ -46,17 +61,18 @@ export function App({ client = api }: { client?: ApiClient }) {
               role="tab"
               id={`tab-${t.id}`}
               aria-selected={tab === t.id}
-              aria-controls="main"
+              aria-controls={`panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
               onKeyDown={(e) => {
                 const i = TABS.findIndex((x) => x.id === tab);
-                const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                if (d) {
-                  const next = TABS[(i + d + TABS.length) % TABS.length]!;
-                  setTab(next.id);
-                  document.getElementById(`tab-${next.id}`)?.focus();
-                }
+                const target =
+                  e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null;
+                if (target === null) return;
+                e.preventDefault();
+                const next = TABS[(target + TABS.length) % TABS.length]!;
+                setTab(next.id);
+                document.getElementById(`tab-${next.id}`)?.focus();
               }}
             >
               {t.label}
@@ -67,10 +83,18 @@ export function App({ client = api }: { client?: ApiClient }) {
           {theme === 'dark' ? '☀' : '☾'}
         </button>
       </header>
-      <main id="main" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'graph' && <GraphView client={client} />}
-        {tab === 'search' && <SearchView client={client} />}
-        {tab === 'contracts' && <ContractsView client={client} />}
+      <main id="main">
+        {TABS.map((t) => (
+          <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id}>
+            {tab === t.id && (
+              <ErrorBoundary>
+                {t.id === 'graph' && <GraphView client={client} />}
+                {t.id === 'search' && <SearchView client={client} />}
+                {t.id === 'contracts' && <ContractsView client={client} />}
+              </ErrorBoundary>
+            )}
+          </div>
+        ))}
       </main>
     </>
   );

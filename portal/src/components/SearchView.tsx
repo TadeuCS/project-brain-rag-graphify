@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type ApiClient } from '../api/client';
 import type { SearchResponse } from '../api/types';
 
@@ -12,15 +12,22 @@ export function SearchView({ client = api }: { client?: ApiClient }) {
   const [q, setQ] = useState('');
   const [state, setState] = useState<State>({ status: 'idle' });
 
+  const inflight = useRef<AbortController | null>(null);
+  useEffect(() => () => inflight.current?.abort(), []);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const query = q.trim();
     if (!query) return;
+    inflight.current?.abort();
+    const ctrl = new AbortController();
+    inflight.current = ctrl;
     setState({ status: 'loading' });
     try {
-      setState({ status: 'done', data: await client.search(query, new AbortController().signal) });
+      const data = await client.search(query, ctrl.signal);
+      if (!ctrl.signal.aborted) setState({ status: 'done', data });
     } catch (err) {
-      setState({ status: 'error', message: err instanceof Error ? err.message : String(err) });
+      if (!ctrl.signal.aborted) setState({ status: 'error', message: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -50,13 +57,13 @@ export function SearchView({ client = api }: { client?: ApiClient }) {
           ) : (
             <ol className="results">
               {state.data.results.map((r) => (
-                <li key={r.id}>
+                <li key={r.doc_id}>
                   <h3>{r.title}</h3>
                   <p>{r.snippet}</p>
                   <p className="scores">
-                    <span>Score {r.score.toFixed(2)}</span> <span>BM25 {r.bm25.toFixed(2)}</span> <span>Vetor {r.vector.toFixed(2)}</span>
+                    <span>Score {r.score.toFixed(2)}</span> <span>BM25 {r.bm25_score.toFixed(2)}</span> <span>Vetor {r.vector_score.toFixed(2)}</span>
                   </p>
-                  <code className="citation">{`[${r.citation.file} | ${r.citation.rule} | ${r.citation.version}]`}</code>
+                  <code className="citation">{r.citation.text}</code>
                 </li>
               ))}
             </ol>

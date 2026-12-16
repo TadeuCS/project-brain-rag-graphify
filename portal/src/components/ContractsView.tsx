@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { api, type ApiClient } from '../api/client';
-import { CONTRACT_STATUSES, type ContractStatus } from '../api/types';
+import { CONTRACT_STATUSES, isContractStatus, type ContractStatus } from '../api/types';
 import { useAsync } from '../hooks/useAsync';
 import { StateView } from './StateView';
 
-const fmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' });
+const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' });
+const fmt = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '—' : dateFmt.format(d);
+};
 
 export function ContractsView({ client = api }: { client?: ApiClient }) {
   const { state, reload } = useAsync((s) => client.getContracts(s), [client]);
@@ -15,7 +19,7 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
       <h2 id="contracts-title">Contratos</h2>
       <div className="filters">
         <label htmlFor="status">Status</label>
-        <select id="status" value={filter} onChange={(e) => setFilter(e.target.value as ContractStatus | '')}>
+        <select id="status" value={filter} onChange={(e) => setFilter(isContractStatus(e.target.value) ? e.target.value : '')}>
           <option value="">Todos</option>
           {CONTRACT_STATUSES.map((s) => (
             <option key={s}>{s}</option>
@@ -50,7 +54,7 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
                         </span>
                       </td>
                       <td>{c.externalEnvelopeId ?? '—'}</td>
-                      <td>{fmt.format(new Date(c.updatedAt))}</td>
+                      <td>{fmt(c.updatedAt)}</td>
                     </tr>
                   ))}
                 </tbody>

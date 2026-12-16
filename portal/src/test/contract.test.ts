@@ -12,7 +12,7 @@ function requiredKeys(schema: string): string[] {
   return m ? m[1]!.split(',').map((s) => s.trim()) : [];
 }
 const nodeTypes = yaml.match(/enum: \[([^\]]+)\]/)![1]!.split(',').map((s) => s.trim());
-const keysOf = (o: object) => Object.keys(o);
+const keysOf = (o: unknown) => Object.keys(o as object);
 
 describe('contrato openapi do engine', () => {
   it('le as chaves obrigatorias do snapshot', () => {

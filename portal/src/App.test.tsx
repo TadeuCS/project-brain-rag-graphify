@@ -89,7 +89,7 @@ describe('portal', () => {
   it('mostra fallback quando uma tela quebra, sem derrubar o portal', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const client = fakeClient({
-      getGraph: vi.fn().mockResolvedValue({ nodes: [{ id: 'x', node_type: 'Feature', label: 'X', metadata: null }], edges: [] }),
+      getGraph: vi.fn().mockResolvedValue({ nodes: null, edges: [] }),
     });
     render(<App client={client} />);
     expect(await screen.findByRole('alert')).toHaveTextContent(/algo deu errado/i);

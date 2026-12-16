@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
-import type { GraphNode, NodeType } from '../api/types';
+import { metaText, type GraphEdge, type GraphNode, type NodeType } from '../api/types';
 import { useAsync } from '../hooks/useAsync';
 import { NODE_H, NODE_LABELS, NODE_ORDER, NODE_W, layoutGraph } from './graphLayout';
 import { StateView } from './StateView';
@@ -38,7 +38,7 @@ export function GraphView({ client = api }: { client?: ApiClient }) {
 
 interface CanvasProps {
   nodes: GraphNode[];
-  edges: { source: string; target: string; label?: string }[];
+  edges: GraphEdge[];
   hidden: Set<NodeType>;
   selected: GraphNode | null;
   onToggle: (t: NodeType) => void;
@@ -46,8 +46,10 @@ interface CanvasProps {
 }
 
 function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: CanvasProps) {
-  const visible = useMemo(() => nodes.filter((n) => !hidden.has(n.type)), [nodes, hidden]);
+  const visible = useMemo(() => nodes.filter((n) => !hidden.has(n.node_type)), [nodes, hidden]);
   const { positions, width, height } = useMemo(() => layoutGraph(visible), [visible]);
+  const file = selected && metaText(selected, 'file');
+  const description = selected && metaText(selected, 'description');
 
   return (
     <div className="graph-layout">
@@ -61,7 +63,7 @@ function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: Can
           ))}
         </fieldset>
         <div className="graph-scroll">
-          <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="group" aria-label="Grafo de features, regras e dependências">
+          <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Grafo de features, regras e dependências">
             {edges.map((e) => {
               const a = positions[e.source];
               const b = positions[e.target];
@@ -79,11 +81,11 @@ function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: Can
               return (
                 <g
                   key={n.id}
-                  className={`node type-${n.type}${selected?.id === n.id ? ' selected' : ''}`}
+                  className={`node type-${n.node_type}${selected?.id === n.id ? ' selected' : ''}`}
                   transform={`translate(${p.x},${p.y})`}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${NODE_LABELS[n.type]}: ${n.label}`}
+                  aria-label={`${NODE_LABELS[n.node_type]}: ${n.label}`}
                   aria-pressed={selected?.id === n.id}
                   onClick={pick}
                   onKeyDown={(ev) => {
@@ -109,15 +111,15 @@ function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: Can
             <dt>Nome</dt>
             <dd>{selected.label}</dd>
             <dt>Tipo</dt>
-            <dd>{NODE_LABELS[selected.type]}</dd>
+            <dd>{NODE_LABELS[selected.node_type]}</dd>
             <dt>Arquivo</dt>
-            <dd>{selected.file ? <code>{selected.file}</code> : '—'}</dd>
+            <dd>{file ? <code>{file}</code> : '—'}</dd>
             <dt>Versão da regra</dt>
-            <dd>{selected.version ?? '—'}</dd>
-            {selected.description && (
+            <dd>{metaText(selected, 'version') ?? '—'}</dd>
+            {description && (
               <>
                 <dt>Descrição</dt>
-                <dd>{selected.description}</dd>
+                <dd>{description}</dd>
               </>
             )}
           </dl>
