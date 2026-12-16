@@ -1,0 +1,82 @@
+# contracts-worker
+
+Worker Java 21 / Spring Boot 3 que processa de forma assíncrona e idempotente a assinatura de contratos:
+SQS -> PDF no S3 -> envelope no provedor (D4Sign/DocuSign) -> webhook/reconciliação -> aviso por WhatsApp (Evolution API).
+
+## Fluxo
+
+```mermaid
+sequenceDiagram
+    participant Q as SQS
+    participant C as SqsContractEventConsumer
+    participant P as ContractProcessor
+    participant R as Redis
+    participant DB as Postgres
+    participant S3
+    participant SP as Provedor (D4Sign/DocuSign)
+    participant W as SignatureWebhookController
+    participant J as ContractReconciler
+    participant E as Evolution API
+
+    Q->>C: ContractEvent (long polling)
+    C->>P: process(event)
+    P->>R: SETNX idempotency key (TTL)
+    P->>DB: INSERT chave única (constraint)
+    alt chave duplicada
+        P-->>C: resultado anterior (sem reprocessar)
+    else nova
+        P->>R: lock contracts:lock:{contract_number}
+        P->>S3: PUT contracts/{n}.pdf
+        P->>SP: criar envelope (retry com backoff em 5xx)
+        P->>DB: status SENT + external_envelope_id
+    end
+    C->>Q: delete (somente após sucesso)
+    Note over C,Q: falha: mensagem volta; na N-ésima entrega vai para a DLQ e o contrato vira FAILED
+    SP->>W: POST /webhooks/signature (HMAC)
+    W->>DB: SENT -> SIGNED (idempotente)
+    W->>E: WhatsApp "contrato assinado"
+    J->>SP: consulta SENT/PENDING (cron)
+    J->>DB: corrige status ou expira vencidos
+```
+
+## Máquina de estados
+
+`PENDING -> SENT | EXPIRED | FAILED`, `SENT -> SIGNED | EXPIRED | FAILED`. `SIGNED`, `EXPIRED` e `FAILED` são terminais.
+Transições inválidas lançam `InvalidStatusTransitionException` no domínio; webhooks/reconciliador as ignoram sem erro.
+
+## Componentes
+
+| Classe | Responsabilidade |
+|---|---|
+| `SqsContractEventConsumer` | long polling, delete só após sucesso, DLQ ao atingir `max-receive-count` ou se o JSON for inválido |
+| `IdempotencyService` | `SETNX` no Redis (TTL `contracts.idempotency.ttl-hours`) + constraint única no Postgres; duplicata devolve o resultado anterior |
+| `RedisContractLock` | lock por `contract_number` (compare-and-delete via Lua) |
+| `ContractProcessor` | PDF (gerador simples, sem dependência) -> S3 -> provedor -> `SENT` |
+| `HttpSignatureProviderClient` | HTTP para `contracts.provider.base-url`; 5xx/IO são retentáveis, 4xx não |
+| `SignatureWebhookController` | `POST /webhooks/signature`; HMAC-SHA256 em tempo constante (`X-Signature`); 401, 400, 404 ou 503 (lock) |
+| `ContractReconciler` | `@Scheduled(contracts.reconciler.cron)`; o provedor tem a palavra final, depois expira vencidos |
+| `EvolutionApiClient` | WhatsApp; falha de notificação nunca desfaz o status |
+
+## Configuração
+
+Variáveis relevantes (veja `application.yml`): `CONTRACTS_SQS_QUEUE_URL`, `CONTRACTS_SQS_DLQ_URL`,
+`CONTRACTS_SQS_MAX_RECEIVE_COUNT` (padrão 3), `CONTRACTS_WEBHOOK_HMAC_SECRET` (obrigatória; vazia rejeita todo webhook),
+`CONTRACT_PROVIDER_URL`, `EVOLUTION_*`. O segredo HMAC nunca é versionado.
+
+Os stubs do provedor ficam em `infra/wiremock/mappings/`. O corpo do webhook esperado é
+`{"envelopeId":"...","status":"SIGNED"}`.
+
+## Testes
+
+```bash
+mvn test   # 92 testes unitários, sem containers; relatório JaCoCo em target/site/jacoco
+```
+
+Cobertura de instruções: ~94% (somente `AppConfig` e `main` ficam sem cobertura). Cenários de falha cobertos:
+provedor 5xx (retry com backoff e depois erro), S3 indisponível, HMAC inválido (401), evento duplicado, lock ocupado e DLQ.
+
+## Limitações conhecidas
+
+- Sem testes de integração com Redis/Postgres/SQS reais (decisão por memória); a constraint única é exercitada por mock.
+- `ContractEvent.pdfContent` trafega em base64 no SQS (limite de 256 KB); para PDFs grandes, enviar só a referência S3.
+- Se o worker cair entre a reserva da chave e o registro no Postgres, a chave do Redis só expira após o TTL.
