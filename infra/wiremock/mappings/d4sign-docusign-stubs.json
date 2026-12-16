@@ -28,7 +28,7 @@
           "Content-Type": "application/json"
         },
         "jsonBody": {
-          "envelopeId": "{{request.pathSegments.[3]}}",
+          "envelopeId": "{{request.pathSegments.[4]}}",
           "status": "SIGNED",
           "signedAt": "2026-12-18T14:30:00Z"
         }
