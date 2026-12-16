@@ -67,3 +67,15 @@ def test_cli_with_dsn_uses_pgvector_store(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "psycopg", fake)
     assert main(["--features-dir", str(FEATURES_DIR), "--dsn", "postgresql://x"]) == 0
     assert any("INSERT INTO rag_feature_embeddings" in c for c in calls)
+
+
+def test_changing_embedding_model_reindexes_everything():
+    """Trocar o modelo de embedding muda o hash e reindexa todos os documentos."""
+
+    class OtherModel(HashingEmbeddingProvider):
+        name = "outro-modelo-v2"
+
+    store = InMemoryVectorStore()
+    first = index_features(FEATURES_DIR, HashingEmbeddingProvider(), store)
+    second = index_features(FEATURES_DIR, OtherModel(), store)
+    assert second.changed == first.total
