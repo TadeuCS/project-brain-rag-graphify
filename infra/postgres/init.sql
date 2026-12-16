@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS contract_idempotency_keys (
 
 CREATE TABLE IF NOT EXISTS rag_feature_embeddings (
     id UUID PRIMARY KEY,
-    doc_id VARCHAR(256) NOT NULL UNIQUE,
+    doc_id VARCHAR(256) NOT NULL,
     content_hash CHAR(64) NOT NULL,
     feature_id VARCHAR(128) NOT NULL,
     source_path VARCHAR(512) NOT NULL,
@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS rag_feature_embeddings (
     embedding vector(384),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migra volumes antigos (CREATE TABLE IF NOT EXISTS nao altera tabela existente).
+-- Sem NOT NULL aqui: linhas antigas ficam com NULL ate serem reindexadas.
+ALTER TABLE rag_feature_embeddings
+    ADD COLUMN IF NOT EXISTS doc_id VARCHAR(256),
+    ADD COLUMN IF NOT EXISTS content_hash CHAR(64);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_rag_feature_embeddings_doc_id
+    ON rag_feature_embeddings (doc_id);
 
 CREATE INDEX IF NOT EXISTS idx_rag_feature_embeddings_cosine
     ON rag_feature_embeddings USING hnsw (embedding vector_cosine_ops);
