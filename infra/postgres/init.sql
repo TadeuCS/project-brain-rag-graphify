@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS contract_idempotency_keys (
 
 CREATE TABLE IF NOT EXISTS rag_feature_embeddings (
     id UUID PRIMARY KEY,
+    doc_id VARCHAR(256) NOT NULL UNIQUE,
+    content_hash CHAR(64) NOT NULL,
     feature_id VARCHAR(128) NOT NULL,
     source_path VARCHAR(512) NOT NULL,
     rule_id VARCHAR(128),
@@ -31,6 +33,9 @@ CREATE TABLE IF NOT EXISTS rag_feature_embeddings (
     embedding vector(384),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_rag_feature_embeddings_cosine
+    ON rag_feature_embeddings USING hnsw (embedding vector_cosine_ops);
 
 CREATE INDEX IF NOT EXISTS idx_contract_records_status_expires
     ON contract_records (status, expires_at);
