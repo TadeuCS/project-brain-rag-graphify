@@ -260,4 +260,16 @@ class ContractProcessorTest {
         assertThat(requests.getAllValues()).extracting(SignatureProviderClient.EnvelopeRequest::contractNumber)
                 .containsOnly("CT-001");
     }
+
+    @Test
+    @DisplayName("handleExhausted não marca FAILED um contrato SENT (fica para o reconciliador)")
+    void shouldLeaveSentContractToReconcilerWhenExhausted() {
+        var sent = record(ContractStatus.SENT);
+        when(repo.findByContractNumber("CT-001")).thenReturn(Optional.of(sent));
+
+        processor.handleExhausted(event());
+
+        assertThat(sent.getStatus()).isEqualTo(ContractStatus.SENT);
+        verify(repo, never()).save(any());
+    }
 }

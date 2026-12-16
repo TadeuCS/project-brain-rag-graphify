@@ -3,6 +3,7 @@ package com.portfolio.contracts.messaging;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.contracts.domain.ContractStatus;
 import com.portfolio.contracts.service.ContractInProgressException;
+import com.portfolio.contracts.service.ContractLockedException;
 import com.portfolio.contracts.service.ContractProcessor;
 import com.portfolio.contracts.service.ProcessingOutcome;
 import org.junit.jupiter.api.BeforeEach;
@@ -135,5 +136,53 @@ class SqsContractEventConsumerTest {
     void shouldSwallowSqsErrorsInScheduledPoll() {
         when(sqs.receiveMessage(any(ReceiveMessageRequest.class))).thenThrow(new IllegalStateException("sqs down"));
         consumer.poll();
+    }
+
+    @Test
+    @DisplayName("contrato ocupado na última entrega não vira FAILED nem vai para a DLQ pelo app")
+    void shouldNotFailContractWhenBusyOnLastDelivery() throws Exception {
+        deliver(message(body(), 3));
+        doThrow(new ContractLockedException("CT-001")).when(processor).process(any());
+
+        consumer.pollOnce();
+
+        verify(processor, never()).handleExhausted(any());
+        verify(sqs, never()).sendMessage(any(SendMessageRequest.class));
+        verify(sqs, never()).deleteMessage(any(DeleteMessageRequest.class));
+
+        doThrow(new ContractInProgressException("idem-1")).when(processor).process(any());
+        consumer.pollOnce();
+
+        verify(processor, never()).handleExhausted(any());
+        verify(sqs, never()).sendMessage(any(SendMessageRequest.class));
+    }
+
+    @Test
+    @DisplayName("falha ao enviar para a DLQ não aborta o lote e mantém a mensagem na fila")
+    void shouldContinueBatchWhenDlqSendFails() throws Exception {
+        var bad = message("{not json", 1);
+        var good = message(body(), 1);
+        when(sqs.receiveMessage(any(ReceiveMessageRequest.class)))
+                .thenReturn(ReceiveMessageResponse.builder().messages(bad, good).build());
+        when(sqs.sendMessage(any(SendMessageRequest.class))).thenThrow(new IllegalStateException("dlq down"));
+        when(processor.process(any())).thenReturn(new ProcessingOutcome(ContractStatus.SENT, false));
+
+        consumer.pollOnce();
+
+        verify(processor).process(event());
+        verify(sqs, org.mockito.Mockito.times(1)).deleteMessage(any(DeleteMessageRequest.class));
+    }
+
+    @Test
+    @DisplayName("evento com PDF acima do limite do SQS é rejeitado e vai para a DLQ")
+    void shouldSendOversizedPdfToDlq() {
+        String huge = "A".repeat(300_000);
+        String json = "{\"idempotencyKey\":\"idem-1\",\"contractNumber\":\"CT-001\",\"pdfContent\":\"" + huge + "\"}";
+        deliver(message(json, 1));
+
+        consumer.pollOnce();
+
+        verify(processor, never()).process(any());
+        verify(sqs).sendMessage(any(SendMessageRequest.class));
     }
 }

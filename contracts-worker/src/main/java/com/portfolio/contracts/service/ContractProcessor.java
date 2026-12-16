@@ -61,7 +61,8 @@ public class ContractProcessor {
     /** Called when the message exhausted its deliveries and goes to the DLQ. */
     public void handleExhausted(ContractEvent event) {
         repository.findByContractNumber(event.contractNumber())
-                .filter(r -> r.getStatus().canTransitionTo(ContractStatus.FAILED))
+                // SENT stays for the reconciler: the provider may already hold a live envelope
+                .filter(r -> r.getStatus() == ContractStatus.PENDING)
                 .ifPresent(r -> {
                     r.markFailed(Instant.now(clock));
                     repository.save(r);

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.contracts.config.ContractsProperties;
 import com.portfolio.contracts.domain.ContractEvent;
+import com.portfolio.contracts.service.ContractInProgressException;
+import com.portfolio.contracts.service.ContractLockedException;
 import com.portfolio.contracts.service.ContractProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,7 +52,14 @@ public class SqsContractEventConsumer {
                 .waitTimeSeconds(aws.waitTimeSeconds())
                 .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT)
                 .build());
-        response.messages().forEach(this::handle);
+        for (Message message : response.messages()) {
+            try {
+                handle(message);
+            } catch (RuntimeException e) {
+                // e.g. the DLQ send failed: the message stays in the queue and one bad message must not abort the batch
+                log.error("Could not finish handling message {} ({})", message.messageId(), e.getClass().getSimpleName());
+            }
+        }
     }
 
     private void handle(Message message) {
@@ -65,6 +74,10 @@ public class SqsContractEventConsumer {
         try {
             processor.process(event);
             delete(message);
+        } catch (ContractLockedException | ContractInProgressException busy) {
+            // another worker owns the contract: not a processing failure, so it never marks FAILED or dead-letters
+            // here; the queue redrive policy (maxReceiveCount) is the final guard
+            log.warn("Event {} is busy, will be redelivered", event.idempotencyKey());
         } catch (RuntimeException e) {
             if (receiveCount(message) >= aws.maxReceiveCount()) {
                 log.error("Event {} exhausted {} deliveries, sending to DLQ", event.idempotencyKey(),
