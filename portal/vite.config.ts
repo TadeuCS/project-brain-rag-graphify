@@ -5,7 +5,14 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: {
-    proxy: { '/api': { target: 'http://localhost:8787', rewrite: (p) => p.replace(/^\/api/, '') } },
+    // Engine real e mock escutam em 8000. /contracts-api e o contrato proprio do contracts-worker (backlog).
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', rewrite: (p) => p.replace(/^\/api/, '') },
+      '/contracts-api': {
+        target: process.env.CONTRACTS_API_TARGET ?? 'http://127.0.0.1:8000',
+        rewrite: (p) => p.replace(/^\/contracts-api/, ''),
+      },
+    },
   },
   test: {
     environment: 'jsdom',

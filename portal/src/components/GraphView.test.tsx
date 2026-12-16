@@ -36,9 +36,17 @@ describe('visao do grafo de conhecimento', () => {
     render(<GraphView client={fakeClient()} />);
     await userEvent.click(await screen.findByRole('button', { name: /Multa contratual/ }));
     const panel = screen.getByRole('complementary', { name: /detalhes/i });
-    expect(panel).toHaveTextContent('domain/features/contracts/rules.yaml');
-    expect(panel).toHaveTextContent('v3');
+    expect(panel).toHaveTextContent('domain/features/contract-signing/rules.yaml');
+    expect(panel).toHaveTextContent('1.2.0');
     expect(panel).toHaveTextContent('Enterprise paga 10%.');
+  });
+
+  it('escala o SVG para caber na largura do container', async () => {
+    render(<GraphView client={fakeClient()} />);
+    await screen.findByRole('button', { name: /Multa contratual/ });
+    const svg = document.querySelector('svg')!;
+    expect(svg).toHaveAttribute('viewBox');
+    expect(svg).not.toHaveAttribute('width');
   });
 
   it('seleciona no pelo teclado', async () => {
@@ -46,6 +54,6 @@ describe('visao do grafo de conhecimento', () => {
     const node = await screen.findByRole('button', { name: /Multa contratual/ });
     node.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('complementary', { name: /detalhes/i })).toHaveTextContent('v3'));
+    await waitFor(() => expect(screen.getByRole('complementary', { name: /detalhes/i })).toHaveTextContent('1.2.0'));
   });
 });
