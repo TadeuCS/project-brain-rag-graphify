@@ -51,14 +51,15 @@ class FakeCursor:
     def execute(self, sql, params=None):
         self.conn.calls.append((sql, params))
         self.rows = self.conn.responses.pop(0) if self.conn.responses else []
-        self.rowcount = len(self.rows)
+        self.rowcount = self.conn.rowcounts.pop(0) if self.conn.rowcounts else len(self.rows)
 
     def fetchall(self):
         return self.rows
 
 
 class FakeConn:
-    def __init__(self, responses=None):
+    def __init__(self, responses=None, rowcounts=None):
+        self.rowcounts = rowcounts or []
         self.calls = []
         self.responses = responses or []
         self.commits = 0
@@ -101,3 +102,11 @@ def test_pg_hashes_returns_mapping():
     """hashes() lê doc_id e content_hash existentes."""
     conn = FakeConn(responses=[[("a", "h1"), ("b", "h2")]])
     assert PgVectorStore(conn).hashes() == {"a": "h1", "b": "h2"}
+
+
+def test_pg_upsert_counts_changed_rows_only():
+    """Linha alterada (rowcount 1) conta; linha igual (rowcount 0) não."""
+    conn = FakeConn(rowcounts=[1, 0])
+    changed = PgVectorStore(conn).upsert([make_record("a", "novo"), make_record("b", "igual")])
+    assert changed == 1
+    assert conn.commits == 1
