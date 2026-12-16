@@ -18,13 +18,17 @@ public class HmacSha256Verifier {
     }
 
     public String sign(String body) {
+        return sign(body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public String sign(byte[] body) {
         if (secret.isEmpty()) {
             return "";
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(mac.doFinal(body));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HMAC unavailable", e);
         }
@@ -32,6 +36,11 @@ public class HmacSha256Verifier {
 
     /** Constant-time comparison; an empty secret or missing signature never validates. */
     public boolean verify(String body, String signature) {
+        return verify(body.getBytes(StandardCharsets.UTF_8), signature);
+    }
+
+    /** Verifies over the raw request bytes, so charset decoding can never change what was signed. */
+    public boolean verify(byte[] body, String signature) {
         if (secret.isEmpty() || signature == null || signature.isBlank()) {
             return false;
         }

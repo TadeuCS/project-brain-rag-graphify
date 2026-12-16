@@ -35,7 +35,7 @@ public class SignatureWebhookController {
 
     @PostMapping("/webhooks/signature")
     public ResponseEntity<Map<String, Object>> receive(
-            @RequestBody String body,
+            @RequestBody byte[] body,
             @RequestHeader(value = "X-Signature", required = false) String signature) {
         if (!verifier.verify(body, signature)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "invalid signature"));

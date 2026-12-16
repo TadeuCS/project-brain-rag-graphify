@@ -53,7 +53,7 @@ Transições inválidas lançam `InvalidStatusTransitionException` no domínio; 
 | `RedisContractLock` | lock por `contract_number` (compare-and-delete via Lua) |
 | `ContractProcessor` | PDF (gerador simples, sem dependência) -> S3 -> provedor -> `SENT` |
 | `HttpSignatureProviderClient` | HTTP para `contracts.provider.base-url`; 5xx/IO são retentáveis, 4xx não |
-| `SignatureWebhookController` | `POST /webhooks/signature`; HMAC-SHA256 em tempo constante (`X-Signature`); 401, 400, 404 ou 503 (lock) |
+| `SignatureWebhookController` | `POST /webhooks/signature`; HMAC-SHA256 em tempo constante sobre os bytes brutos do corpo (`X-Signature`); 401, 400, 404 ou 503 (lock) |
 | `ContractReconciler` | `@Scheduled(contracts.reconciler.cron)`; o provedor tem a palavra final, depois expira vencidos |
 | `EvolutionApiClient` | WhatsApp; falha de notificação nunca desfaz o status |
 
@@ -79,7 +79,7 @@ Os stubs do provedor ficam em `infra/wiremock/mappings/` (o stub de criação ex
 ## Testes
 
 ```bash
-mvn test   # 92 testes unitários, sem containers; relatório JaCoCo em target/site/jacoco
+mvn test   # 116 testes unitários, sem containers; relatório JaCoCo em target/site/jacoco
 ```
 
 Cobertura de instruções: ~94% (somente `AppConfig` e `main` ficam sem cobertura). Cenários de falha cobertos:
@@ -88,5 +88,12 @@ provedor 5xx (retry com backoff e depois erro), S3 indisponível, HMAC inválido
 ## Limitações conhecidas
 
 - Sem testes de integração com Redis/Postgres/SQS reais (decisão por memória); a constraint única é exercitada por mock.
-- `ContractEvent.pdfContent` trafega em base64 no SQS (limite de 256 KB); para PDFs grandes, enviar só a referência S3.
+- `ContractEvent.pdfContent` trafega em base64 no SQS (limite de 256 KB): o `ContractEvent` rejeita PDFs acima de
+  `MAX_PDF_BYTES` (~189 KB) com erro claro (no consumidor a mensagem vai para a DLQ como malformada); para PDFs grandes,
+  enviar só a referência S3.
+- Eventos com contrato ocupado (`ContractLockedException`/`ContractInProgressException`) nunca marcam FAILED nem vão para a
+  DLQ pelo app, mesmo na última entrega; a política de redrive da fila (`maxReceiveCount`) é a proteção final.
+- `handleExhausted` só leva PENDING a FAILED; contratos SENT ficam para o reconciliador. Se o provedor devolver 4xx na
+  consulta de status, o reconciliador ainda expira contratos vencidos; 5xx/indisponível mantém o fail-safe (não expira).
+- Falha ao enviar para a DLQ é logada (sem corpo da mensagem) e não aborta o lote; a mensagem permanece na fila.
 - Se o worker cair entre a reserva da chave e o registro no Postgres, a chave do Redis só expira após o TTL.

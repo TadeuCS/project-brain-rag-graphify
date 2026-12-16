@@ -106,4 +106,20 @@ class SignatureWebhookControllerTest {
 
         send(SIGNED, verifier.sign(SIGNED)).andExpect(status().isServiceUnavailable());
     }
+
+    @Test
+    @DisplayName("HMAC é calculado sobre os bytes brutos: corpo UTF-8 com acento é aceito")
+    void shouldVerifyHmacOverRawUtf8Bytes() throws Exception {
+        String body = "{\"envelopeId\":\"env-ç\",\"status\":\"SIGNED\"}";
+        var rec = record(ContractStatus.SENT);
+        when(repo.findByExternalEnvelopeId("env-ç")).thenReturn(Optional.of(rec));
+        when(statusService.apply(rec.getId(), ContractStatus.SIGNED)).thenReturn(true);
+
+        // content type without charset: a String body would be decoded as ISO-8859-1 and break the HMAC
+        mvc.perform(post("/webhooks/signature").contentType(MediaType.TEXT_PLAIN)
+                        .content(body.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                        .header("X-Signature", verifier.sign(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changed").value(true));
+    }
 }
