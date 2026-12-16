@@ -4,16 +4,21 @@ Portal React + TypeScript (Vite, TS estrito) que consome a API do `rag_graph_eng
 grafo de conhecimento, busca semântica e painel de status de contratos.
 
 ![Grafo, tema claro](docs/grafo-claro.png)
+![Grafo, tema escuro](docs/grafo-escuro.png)
+![Busca, tema claro](docs/busca-claro.png)
 ![Busca, tema escuro](docs/busca-escuro.png)
+![Contratos, tema claro](docs/contratos-claro.png)
 ![Contratos, tema escuro](docs/contratos-escuro.png)
+![Busca, mobile (390px)](docs/mobile-busca-claro.png)
+![Grafo, mobile (390px)](docs/mobile-grafo-escuro.png)
 
 ## Como rodar
 
 ```bash
 cd portal
 npm install
-npm run mock   # API mock em http://localhost:8787
-npm run dev    # portal em http://localhost:5173 (proxy /api -> mock)
+npm run mock   # mock do engine em http://127.0.0.1:8000 (mesma porta do rag_graph_engine real)
+npm run dev    # portal em http://localhost:5173 (proxy /api e /contracts-api -> 127.0.0.1:8000)
 ```
 
 | Comando | Função |
@@ -23,21 +28,29 @@ npm run dev    # portal em http://localhost:5173 (proxy /api -> mock)
 | `npm run lint` | ESLint (typescript-eslint, react-hooks) |
 | `npm run build` | `tsc --noEmit` + build de produção |
 
-Para apontar para o engine real, defina `VITE_API_BASE_URL` (padrão `/api`).
+Variáveis: `VITE_API_BASE_URL` (engine; padrão `/api`, proxy para `127.0.0.1:8000`) e `VITE_CONTRACTS_API_URL`
+(contracts-worker; padrão `/contracts-api`, proxy para `CONTRACTS_API_TARGET`, padrão `127.0.0.1:8000`, ou seja, o mock).
 
 ## Telas
 
 1. **Grafo**: SVG próprio (sem dependência extra), uma coluna por tipo (Feature, Regra, Serviço, Tabela, Evento, Provedor), filtro por tipo e painel com arquivo e versão da regra ao clicar ou usar Enter/Espaço.
-2. **Busca**: pergunta em linguagem natural; resultados com score, BM25, vetor e citação `[arquivo | regra | versão]`.
+2. **Busca**: pergunta em linguagem natural; resultados com score, BM25, vetor e a citação `citation.text` devolvida pelo engine.
 3. **Contratos**: tabela com filtro e badge por status (PENDING, SENT, SIGNED, EXPIRED, FAILED).
 
 Todas têm estados de carregando, erro (com "Tentar novamente") e vazio. Tema claro/escuro (respeita `prefers-color-scheme`, persiste em `localStorage`), layout responsivo, navegação por teclado, setas nas abas e link "Ir para o conteúdo".
 
 ## Contrato da API
 
-Tipos em `src/api/types.ts`; endpoints: `GET /search?q=`, `GET /graph`, `GET /graph/subgraph?node=&depth=`.
-O contrato é inicial e deve ser reconciliado com `rag_graph_engine/openapi.yaml` (branch 3b) na integração.
-`GET /contracts` ainda não existe no backend: hoje só o mock o fornece (o `contracts-worker` precisará expô-lo).
+**Engine (`rag_graph_engine`, porta 8000)**: `src/api/types.ts` espelha `rag_graph_engine/openapi.yaml` (branch `feat/phase-3b-hybrid-search`);
+uma cópia está em `src/test/openapi.snapshot.yaml` e `src/test/contract.test.ts` valida fixtures e mock contra as chaves `required` dela.
+Para atualizar: `git show feat/phase-3b-hybrid-search:rag_graph_engine/openapi.yaml > src/test/openapi.snapshot.yaml`.
+
+- `GET /search?q=&top_k=` (`top_k` 1–50, padrão 5): `doc_id`, `feature_id`, `bm25_score`, `vector_score`, `citation {file, rule_id|null, version, text}`.
+- `GET /graph` e `GET /graph/subgraph?node=&depth=` (`depth` 1–5, padrão 3): nós com `node_type` (Feature, BusinessRule, JavaService, PostgresTable, SqsQueue, ContractProvider) e `metadata` (file, version, description); arestas com `relation`.
+- Erros 400/404 vêm como `{error: string}` e a mensagem aparece na UI.
+
+**Contratos (contrato PRÓPRIO, fora do engine)**: `GET /contracts` não existe no engine. A aba Contratos usa um endpoint
+do `contracts-worker` ainda em backlog, numa base separada (`VITE_CONTRACTS_API_URL`, proxy `/contracts-api`). Hoje só o mock o serve.
 
 ## Decisões e limites
 
