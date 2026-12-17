@@ -65,3 +65,39 @@ def test_portal_depends_on_both_backends():
     """O portal faz proxy para o engine e para o worker."""
     deps = SERVICES["portal"]["depends_on"]
     assert {"rag-graph-engine", "contracts-worker"} <= set(deps)
+
+
+def _healthcheck_command(name):
+    test = SERVICES[name]["healthcheck"]["test"]
+    return test[1:] if test[0] in ("CMD", "CMD-SHELL") else test
+
+
+@pytest.mark.parametrize("name", RUNTIME)
+def test_dev_tcp_healthcheck_requires_explicit_bash(name):
+    """/dev/tcp é recurso do bash: CMD-SHELL usa sh (dash em imagens Debian/Ubuntu) e nunca passa."""
+    test = SERVICES[name]["healthcheck"]["test"]
+    if "/dev/tcp" in " ".join(test):
+        assert test[0] == "CMD" and test[1] == "bash"
+
+
+def test_worker_healthcheck_uses_a_binary_present_in_the_image():
+    """A imagem temurin jammy traz curl e bash; o healthcheck usa um deles sem depender do sh."""
+    test = SERVICES["contracts-worker"]["healthcheck"]["test"]
+    assert test[0] == "CMD" and test[1] in ("curl", "bash")
+
+
+NGINX = (Path(__file__).resolve().parents[2] / "portal" / "nginx.conf").read_text(encoding="utf-8")
+
+
+def test_portal_proxy_exposes_only_the_contracts_listing():
+    """O proxy do worker expõe só GET /contracts, nunca o webhook de assinatura."""
+    assert re.search(r"location\s+=\s+/contracts-api/contracts\b", NGINX)
+    assert not re.search(r"location\s+/contracts-api/\s*\{", NGINX)
+    assert "limit_except GET" in NGINX
+
+
+def test_portal_proxy_exposes_only_engine_routes_used_by_the_portal():
+    """O proxy do engine expõe só /search, /graph e /graph/subgraph."""
+    assert not re.search(r"location\s+/api/\s*\{", NGINX)
+    for route in ("search", "graph"):
+        assert re.search(rf"location\s+=\s+/api/{route}\b", NGINX)

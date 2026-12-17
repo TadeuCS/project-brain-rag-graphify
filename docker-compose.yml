@@ -135,7 +135,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:8080/contracts?size=1"]
       interval: 15s
       timeout: 5s
       retries: 10
