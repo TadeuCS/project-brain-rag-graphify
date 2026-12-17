@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api, type ApiClient } from '../api/client';
-import { metaText, type GraphEdge, type GraphNode, type NodeType } from '../api/types';
+import { metaText, nodeDescription, nodeFile, type GraphEdge, type GraphNode, type NodeType } from '../api/types';
 import { useAsync } from '../hooks/useAsync';
 import { NODE_H, NODE_LABELS, NODE_ORDER, NODE_W, layoutGraph } from './graphLayout';
 import { StateView } from './StateView';
@@ -48,8 +48,8 @@ interface CanvasProps {
 function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: CanvasProps) {
   const visible = useMemo(() => nodes.filter((n) => !hidden.has(n.node_type)), [nodes, hidden]);
   const { positions, width, height } = useMemo(() => layoutGraph(visible), [visible]);
-  const file = selected && metaText(selected, 'file');
-  const description = selected && metaText(selected, 'description');
+  const file = selected && nodeFile(selected);
+  const description = selected && nodeDescription(selected);
 
   return (
     <div className="graph-layout">
@@ -95,6 +95,7 @@ function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: Can
                     }
                   }}
                 >
+                  <title>{n.label}</title>
                   <rect width={NODE_W} height={NODE_H} rx={8} />
                   <text x={NODE_W / 2} y={NODE_H / 2} textAnchor="middle" dominantBaseline="central">
                     {n.label.length > 20 ? `${n.label.slice(0, 19)}…` : n.label}

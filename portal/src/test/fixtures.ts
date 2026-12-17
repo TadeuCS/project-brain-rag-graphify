@@ -3,8 +3,8 @@ import type { Contract, GraphResponse, SearchResponse } from '../api/types';
 
 export const graph: GraphResponse = {
   nodes: [
-    { id: 'feature:contract-signing', node_type: 'Feature', label: 'Contratos', metadata: { file: 'domain/features/contract-signing/spec.md', version: '1.2.0' } },
-    { id: 'rule:CS-PENALTY-ENTERPRISE', node_type: 'BusinessRule', label: 'Multa contratual', metadata: { file: 'domain/features/contract-signing/rules.yaml', version: '1.2.0', description: 'Enterprise paga 10%.' } },
+    { id: 'feature:contract-signing', node_type: 'Feature', label: 'Contratos', metadata: { version: '1.2.0', owner: 'core-team', rules_path: 'domain/features/contract-signing/rules.yaml', spec_path: null } },
+    { id: 'rule:CS-PENALTY-ENTERPRISE', node_type: 'BusinessRule', label: 'Multa contratual', metadata: { id: 'CS-PENALTY-ENTERPRISE', description: 'Enterprise paga 10%.', feature: 'contract-signing', version: '1.2.0', source_path: 'domain/features/contract-signing/rules.yaml' } },
     { id: 'service:worker', node_type: 'JavaService', label: 'ContractProcessor', metadata: {} },
     { id: 'table:contracts', node_type: 'PostgresTable', label: 'contracts', metadata: {} },
   ],

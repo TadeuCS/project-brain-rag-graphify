@@ -26,6 +26,7 @@ paths:
                     type: array
                     items: {$ref: "#/components/schemas/SearchResult"}
         "400": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
   /graph:
     get:
       summary: Grafo completo
@@ -35,6 +36,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Graph"}
+        "500": {$ref: "#/components/responses/Error"}
   /graph/subgraph:
     get:
       summary: Subgrafo a partir de um nó
@@ -49,6 +51,7 @@ paths:
               schema: {$ref: "#/components/schemas/Graph"}
         "400": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
 components:
   responses:
     Error:

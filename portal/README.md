@@ -46,7 +46,7 @@ uma cópia está em `src/test/openapi.snapshot.yaml` e `src/test/contract.test.t
 Para atualizar: `git show feat/phase-3b-hybrid-search:rag_graph_engine/openapi.yaml > src/test/openapi.snapshot.yaml`.
 
 - `GET /search?q=&top_k=` (`top_k` 1–50, padrão 5): `doc_id`, `feature_id`, `bm25_score`, `vector_score`, `citation {file, rule_id|null, version, text}`.
-- `GET /graph` e `GET /graph/subgraph?node=&depth=` (`depth` 1–5, padrão 3): nós com `node_type` (Feature, BusinessRule, JavaService, PostgresTable, SqsQueue, ContractProvider) e `metadata` (file, version, description); arestas com `relation`.
+- `GET /graph` e `GET /graph/subgraph?node=&depth=` (`depth` 1–5, padrão 3): nós com `node_type` (Feature, BusinessRule, JavaService, PostgresTable, SqsQueue, ContractProvider) e `metadata` (Feature: `version, owner, rules_path, spec_path`; BusinessRule: campos da regra + `feature, version, source_path`; demais tipos: `{}`). A UI mostra o arquivo de `file ?? source_path ?? rules_path ?? spec_path` e a descrição de `description ?? title`; arestas com `relation`.
 - Erros 400/404 vêm como `{error: string}` e a mensagem aparece na UI.
 
 **Contratos (contrato PRÓPRIO, fora do engine)**: `GET /contracts` não existe no engine. A aba Contratos usa um endpoint

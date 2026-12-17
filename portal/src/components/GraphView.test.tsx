@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GraphView } from './GraphView';
+import type { GraphNode } from '../api/types';
 import { fakeClient } from '../test/fixtures';
 
 describe('visao do grafo de conhecimento', () => {
@@ -55,5 +56,47 @@ describe('visao do grafo de conhecimento', () => {
     node.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByRole('complementary', { name: /detalhes/i })).toHaveTextContent('1.2.0'));
+  });
+
+  const selectNode = async (node: GraphNode) => {
+    const getGraph = vi.fn().mockResolvedValue({ nodes: [node], edges: [] });
+    render(<GraphView client={fakeClient({ getGraph })} />);
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(node.label) }));
+    return screen.getByRole('complementary', { name: /detalhes/i });
+  };
+
+  it('mostra o arquivo vindo de source_path em regra de negocio do engine', async () => {
+    const panel = await selectNode({
+      id: 'rule:R1', node_type: 'BusinessRule', label: 'Regra R1',
+      metadata: { id: 'R1', title: 'Titulo da regra', feature: 'billing', version: '2.0.0', source_path: 'domain/billing/rules.yaml' },
+    });
+    expect(panel).toHaveTextContent('domain/billing/rules.yaml');
+    expect(panel).toHaveTextContent('Titulo da regra');
+  });
+
+  it('mostra rules_path em feature do engine', async () => {
+    const panel = await selectNode({
+      id: 'feature:f', node_type: 'Feature', label: 'Feature F',
+      metadata: { version: '1.0.0', owner: 'time', rules_path: 'domain/f/rules.yaml', spec_path: null },
+    });
+    expect(panel).toHaveTextContent('domain/f/rules.yaml');
+  });
+
+  it('usa spec_path quando so ele existe', async () => {
+    const panel = await selectNode({ id: 'feature:g', node_type: 'Feature', label: 'Feature G', metadata: { spec_path: 'domain/g/spec.md' } });
+    expect(panel).toHaveTextContent('domain/g/spec.md');
+  });
+
+  it('mostra traco quando o no nao tem nenhuma chave de arquivo', async () => {
+    const panel = await selectNode({ id: 'service:s', node_type: 'JavaService', label: 'Servico S', metadata: {} });
+    expect(panel.querySelector('code')).toBeNull();
+    expect(panel).not.toHaveTextContent(/descrição/i);
+    expect(panel.textContent?.match(/—/g)).toHaveLength(2);
+  });
+
+  it('adiciona title com o texto completo ao rotulo do no', async () => {
+    const label = 'Um rotulo bem comprido que sera truncado';
+    await selectNode({ id: 'x', node_type: 'Feature', label, metadata: {} });
+    expect(document.querySelector('g.node title')).toHaveTextContent(label);
   });
 });

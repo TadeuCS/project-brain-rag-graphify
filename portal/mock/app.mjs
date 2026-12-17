@@ -1,13 +1,15 @@
 // Mock local (stdlib) que imita o rag_graph_engine real (porta 8000) conforme openapi.yaml da 3b.
 // `/contracts` NAO existe no engine: e o contrato proprio do contracts-worker (backlog), servido aqui so para dev.
 
-const meta = (file, version, description) => ({ file, version, description });
+// Chaves reais do graph_builder da 3b: Feature {version, owner, rules_path, spec_path}; BusinessRule {...regra, feature, version, source_path}.
+const featureMeta = (feature, version) => ({ version, owner: 'core-team', rules_path: `domain/features/${feature}/rules.yaml`, spec_path: `domain/features/${feature}/spec.md` });
+const ruleMeta = (feature, version, id, description) => ({ id, description, feature, version, source_path: `domain/features/${feature}/rules.yaml` });
 export const nodes = [
-  { id: 'feature:contract-signing', node_type: 'Feature', label: 'Assinatura de contratos', metadata: meta('domain/features/contract-signing/spec.md', '1.2.0', 'Fluxo de assinatura eletrônica.') },
-  { id: 'feature:billing', node_type: 'Feature', label: 'Cobrança', metadata: meta('domain/features/billing/spec.md', '1.0.0', 'Cobrança recorrente.') },
-  { id: 'rule:CS-PENALTY-ENTERPRISE', node_type: 'BusinessRule', label: 'Multa contratual Enterprise', metadata: meta('domain/features/contract-signing/rules.yaml', '1.2.0', 'Cliente Enterprise paga multa de 10% do valor restante.') },
-  { id: 'rule:CS-EXPIRY', node_type: 'BusinessRule', label: 'Expiração em 30 dias', metadata: meta('domain/features/contract-signing/rules.yaml', '1.1.0', 'Contratos sem assinatura expiram em 30 dias.') },
-  { id: 'rule:BL-LATE-FEE', node_type: 'BusinessRule', label: 'Juros por atraso', metadata: meta('domain/features/billing/rules.yaml', '1.0.0', 'Juros de 1% ao mês.') },
+  { id: 'feature:contract-signing', node_type: 'Feature', label: 'Assinatura de contratos', metadata: featureMeta('contract-signing', '1.2.0') },
+  { id: 'feature:billing', node_type: 'Feature', label: 'Cobrança', metadata: featureMeta('billing', '1.0.0') },
+  { id: 'rule:CS-PENALTY-ENTERPRISE', node_type: 'BusinessRule', label: 'Multa contratual Enterprise', metadata: ruleMeta('contract-signing', '1.2.0', 'CS-PENALTY-ENTERPRISE', 'Cliente Enterprise paga multa de 10% do valor restante.') },
+  { id: 'rule:CS-EXPIRY', node_type: 'BusinessRule', label: 'Expiração em 30 dias', metadata: ruleMeta('contract-signing', '1.1.0', 'CS-EXPIRY', 'Contratos sem assinatura expiram em 30 dias.') },
+  { id: 'rule:BL-LATE-FEE', node_type: 'BusinessRule', label: 'Juros por atraso', metadata: ruleMeta('billing', '1.0.0', 'BL-LATE-FEE', 'Juros de 1% ao mês.') },
   { id: 'service:ContractProcessor', node_type: 'JavaService', label: 'ContractProcessor', metadata: {} },
   { id: 'service:ContractReconciler', node_type: 'JavaService', label: 'ContractReconciler', metadata: {} },
   { id: 'table:contracts', node_type: 'PostgresTable', label: 'contracts', metadata: {} },
@@ -52,7 +54,7 @@ function search(q, topK) {
         doc_id: n.id, feature_id: edges.find((e) => e.target === n.id && e.relation === 'HAS_RULE').source.split(':')[1],
         title: n.label, snippet: n.metadata.description,
         score: Math.min(1, hits / 3), bm25_score: Math.min(1, hits / 2), vector_score: Math.min(1, 0.4 + hits * 0.15),
-        citation: { file: n.metadata.file, rule_id: ruleId, version: n.metadata.version, text: `[${n.metadata.file} | rule=${ruleId} | v${n.metadata.version}]` },
+        citation: { file: n.metadata.source_path, rule_id: ruleId, version: n.metadata.version, text: `[${n.metadata.source_path} | rule=${ruleId} | v${n.metadata.version}]` },
       };
     });
 }

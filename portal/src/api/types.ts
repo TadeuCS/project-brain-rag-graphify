@@ -15,11 +15,24 @@ export interface GraphNode {
   metadata: Record<string, unknown>;
 }
 
-/** Le um campo textual de `metadata` (file, version, description) sem asserts de tipo. */
+/** Le um campo textual de `metadata` sem asserts de tipo; ignora valores nao-string ou vazios (ex.: `spec_path: null`). */
 export function metaText(node: GraphNode, key: string): string | undefined {
   const v = node.metadata[key];
   return typeof v === 'string' && v ? v : undefined;
 }
+
+/** Primeira chave textual presente, na ordem dada. */
+function firstMeta(node: GraphNode, keys: readonly string[]): string | undefined {
+  for (const k of keys) {
+    const v = metaText(node, k);
+    if (v) return v;
+  }
+  return undefined;
+}
+
+// Chaves reais do graph_builder da 3b: BusinessRule {...regra, feature, version, source_path}; Feature {version, owner, rules_path, spec_path}.
+export const nodeFile = (node: GraphNode) => firstMeta(node, ['file', 'source_path', 'rules_path', 'spec_path']);
+export const nodeDescription = (node: GraphNode) => firstMeta(node, ['description', 'title']);
 
 export interface GraphEdge {
   source: string;
