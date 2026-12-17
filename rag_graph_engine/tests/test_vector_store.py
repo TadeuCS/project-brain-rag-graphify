@@ -110,3 +110,10 @@ def test_pg_upsert_counts_changed_rows_only():
     changed = PgVectorStore(conn).upsert([make_record("a", "novo"), make_record("b", "igual")])
     assert changed == 1
     assert conn.commits == 1
+
+
+def test_search_sql_ignores_rows_without_doc_id():
+    """Linhas legadas sem doc_id (volume antigo, ainda não reindexado) não entram na busca vetorial."""
+    from vector_store import SEARCH_SQL
+
+    assert "WHERE doc_id IS NOT NULL" in SEARCH_SQL

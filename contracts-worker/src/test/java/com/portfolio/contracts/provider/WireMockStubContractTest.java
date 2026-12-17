@@ -1,6 +1,7 @@
 package com.portfolio.contracts.provider;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.contracts.RepoPaths;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Stub WireMock do provedor")
 class WireMockStubContractTest {
 
-    private static final Path STUBS = Path.of("..", "infra", "wiremock", "mappings", "d4sign-docusign-stubs.json");
+    private static final Path STUBS = RepoPaths.infra("wiremock", "mappings", "d4sign-docusign-stubs.json");
 
     @Test
     @DisplayName("envelopeId é derivado do header Idempotency-Key, então repetir a chave devolve o mesmo envelope")

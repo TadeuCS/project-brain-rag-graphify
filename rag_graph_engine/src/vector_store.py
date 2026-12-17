@@ -84,6 +84,7 @@ WHERE rag_feature_embeddings.content_hash IS DISTINCT FROM EXCLUDED.content_hash
 SEARCH_SQL = """
 SELECT doc_id, 1 - (embedding <=> %s::vector) AS similarity
 FROM rag_feature_embeddings
+WHERE doc_id IS NOT NULL
 ORDER BY embedding <=> %s::vector
 LIMIT %s
 """
