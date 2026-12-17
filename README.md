@@ -1,5 +1,20 @@
 # Project Brain RAG Graphify
 
+![contracts-worker tests](https://img.shields.io/badge/contracts--worker%20tests-139%20passing-brightgreen)
+![contracts-worker coverage](https://img.shields.io/badge/contracts--worker%20coverage-97.1%25-brightgreen)
+![rag_graph_engine tests](https://img.shields.io/badge/rag__graph__engine%20tests-52%20passing-brightgreen)
+![rag_graph_engine coverage](https://img.shields.io/badge/rag__graph__engine%20coverage-98.0%25-brightgreen)
+![portal tests](https://img.shields.io/badge/portal%20tests-70%20passing-brightgreen)
+![portal coverage](https://img.shields.io/badge/portal%20coverage-98.8%25-brightgreen)
+![Java](https://img.shields.io/badge/Java-21-blue)
+![Python](https://img.shields.io/badge/Python-3.12-blue)
+![Node](https://img.shields.io/badge/Node-22.22.2-blue)
+
+Badges estáticos, atualizados manualmente a partir da última medição local em 2026-12-17 (commit `79cd167`);
+cobertura de linhas. Para reproduzir, rode os comandos da seção [Testes](#testes) e leia o resumo do
+JaCoCo (`target/site/jacoco/jacoco.csv`), do `pytest --cov` e do `npm run test:coverage`. Cores: verde >= 90%,
+amarelo 80-89%, vermelho < 80%.
+
 Base de conhecimento de regras de negócio (RAG + grafo) e um worker de assinatura de contratos, com portal web.
 
 ```mermaid
@@ -42,9 +57,13 @@ cópia de `contracts-worker/` junto com `infra/` (os testes leem `infra/` subind
 | Módulo | Comando | Meta |
 |---|---|---|
 | contracts-worker | `cd contracts-worker && mvn verify` | cobertura JaCoCo >= 90% |
-| rag_graph_engine | `cd rag_graph_engine && python -m pytest --cov=src` | |
-| portal | `cd portal && npm test && npm run test:coverage && npm run lint && npm run build` | |
+| rag_graph_engine | `cd rag_graph_engine && python -m pytest --cov` | cobertura >= 90% |
+| portal | `cd portal && npm test && npm run test:coverage && npm run lint && npm run build` | cobertura >= 90% |
 | compose | `python -m pytest infra/tests` e `docker compose config -q` | |
+
+O CI (`.github/workflows/ci.yml`) roda os mesmos comandos: lint sem warnings, build, testes com cobertura e meta de 90%
+(JaCoCo `check`, `fail_under` no `pyproject.toml` do engine e `thresholds` no `vite.config.ts` do portal). Cada job
+publica no Step Summary uma tabela de testes e cobertura (`scripts/ci_summary.py`) e sobe o relatório como artifact.
 
 Contratos: o portal compara seus snapshots com os `openapi.yaml` reais (`portal/src/test/contract.test.ts`); o engine e o
 worker validam as respostas reais contra o próprio `openapi.yaml`.
