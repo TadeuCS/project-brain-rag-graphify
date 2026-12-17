@@ -84,6 +84,15 @@ class KnowledgeGraph:
         return "\n".join(lines)
 
 
+# rules.yaml rule field -> (node id prefix, relation) for rule-level links
+RULE_LINK_FIELDS: dict[str, tuple[str, str]] = {
+    "service": ("service", "ENFORCED_BY"),
+    "table": ("table", "READS_WRITES"),
+    "event": ("queue", "EMITS_EVENT"),
+    "provider": ("provider", "USES_PROVIDER"),
+}
+
+
 def _strip_quotes(value: str) -> str:
     value = value.strip()
     if (value.startswith('"') and value.endswith('"')) or (
@@ -185,11 +194,15 @@ def build_knowledge_graph(features_dir: str | Path) -> KnowledgeGraph:
 
         rules = parsed.get("rules", [])
         rule_ids: list[str] = []
+        rule_links: dict[str, dict[str, str]] = {}
         for rule in rules:
             if not isinstance(rule, dict) or "id" not in rule:
                 continue
             rule_node_id = f"rule:{rule['id']}"
             rule_ids.append(rule_node_id)
+            rule_links[rule_node_id] = {
+                k: str(rule[k]) for k in RULE_LINK_FIELDS if rule.get(k)
+            }
             graph.add_node(
                 GraphNode(
                     id=rule_node_id,
@@ -217,7 +230,9 @@ def build_knowledge_graph(features_dir: str | Path) -> KnowledgeGraph:
             graph.add_node(GraphNode(id=svc_id, node_type="JavaService", label=svc))
             graph.add_edge(feature_id, svc_id, "IMPLEMENTED_BY")
             for r_id in rule_ids:
-                graph.add_edge(r_id, svc_id, "ENFORCED_BY")
+                # legacy: rules without an explicit `service` are enforced by all services
+                if rule_links.get(r_id, {}).get("service") in (None, svc):
+                    graph.add_edge(r_id, svc_id, "ENFORCED_BY")
 
         table_ids: list[str] = []
         for tbl in postgres_tables:
@@ -246,5 +261,12 @@ def build_knowledge_graph(features_dir: str | Path) -> KnowledgeGraph:
                 graph.add_edge(q_id, prov_id, "DISPATCHES_TO")
             for svc_id in service_ids:
                 graph.add_edge(svc_id, prov_id, "INTEGRATES_WITH")
+
+        for r_id, links in rule_links.items():
+            for field_name, value in links.items():
+                prefix, relation = RULE_LINK_FIELDS[field_name]
+                target = f"{prefix}:{value}"
+                if field_name != "service" and target in graph.nodes:
+                    graph.add_edge(r_id, target, relation)
 
     return graph

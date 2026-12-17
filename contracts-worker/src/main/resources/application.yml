@@ -20,13 +20,31 @@ contracts:
     region: ${AWS_REGION:us-east-1}
     s3-bucket: ${CONTRACTS_S3_BUCKET:contracts-documents-bucket}
     sqs-queue-url: ${CONTRACTS_SQS_QUEUE_URL:http://localhost:4566/000000000000/contract-signing-events}
+    dlq-url: ${CONTRACTS_SQS_DLQ_URL:http://localhost:4566/000000000000/contract-signing-events-dlq}
+    max-receive-count: ${CONTRACTS_SQS_MAX_RECEIVE_COUNT:3}
+    wait-time-seconds: 10
+    api-call-timeout-ms: ${CONTRACTS_S3_CALL_TIMEOUT_MS:10000}
+    api-call-attempt-timeout-ms: ${CONTRACTS_S3_ATTEMPT_TIMEOUT_MS:5000}
   provider:
     base-url: ${CONTRACT_PROVIDER_URL:http://localhost:8089}
+    connect-timeout-ms: ${CONTRACT_PROVIDER_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${CONTRACT_PROVIDER_READ_TIMEOUT_MS:10000}
   evolution-api:
     base-url: ${EVOLUTION_API_URL:http://localhost:8080}
     api-key: ${EVOLUTION_API_KEY:dev-evolution-api-key}
     instance: ${EVOLUTION_INSTANCE:contracts-bot}
+    connect-timeout-ms: ${EVOLUTION_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${EVOLUTION_READ_TIMEOUT_MS:10000}
   idempotency:
     ttl-hours: 24
   reconciler:
     cron: "0 */5 * * * *"
+  webhook:
+    hmac-secret: ${CONTRACTS_WEBHOOK_HMAC_SECRET:}
+  retry:
+    max-attempts: 3
+    initial-backoff-ms: 200
+    multiplier: 2.0
+  lock:
+    ttl-seconds: 60
+  signature-ttl-days: 7

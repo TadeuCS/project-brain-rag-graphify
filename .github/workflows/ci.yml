@@ -1,0 +1,135 @@
+name: ci
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contracts-worker:
+    name: contracts-worker (JaCoCo >= 90%)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: contracts-worker/pom.xml
+      # mvn verify roda os testes e o jacoco:check (linhas e instruções >= 0.90)
+      - name: mvn verify
+        working-directory: contracts-worker
+        run: mvn -B -ntp verify
+      - name: resumo de testes e cobertura
+        if: always() && hashFiles('contracts-worker/target/site/jacoco/jacoco.csv') != ''
+        run: >
+          python3 scripts/ci_summary.py jacoco contracts-worker
+          contracts-worker/target/site/jacoco/jacoco.csv contracts-worker/target/surefire-reports
+          >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: jacoco-contracts-worker
+          path: |
+            contracts-worker/target/site/jacoco
+            contracts-worker/target/surefire-reports
+          if-no-files-found: ignore
+
+  rag-graph-engine:
+    name: rag_graph_engine (pytest-cov >= 90%)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: rag_graph_engine/requirements.txt
+      - name: instalar dependências
+        working-directory: rag_graph_engine
+        run: python -m pip install --quiet -e ".[dev]" -r requirements.txt
+      # fail_under = 90 em pyproject.toml impõe a meta de cobertura
+      - name: pytest com cobertura
+        working-directory: rag_graph_engine
+        run: python -m pytest --cov --cov-report=term --cov-report=xml --junitxml=junit.xml
+      - name: resumo de testes e cobertura
+        if: always() && hashFiles('rag_graph_engine/coverage.xml') != ''
+        run: python3 scripts/ci_summary.py pytest rag_graph_engine rag_graph_engine/coverage.xml rag_graph_engine/junit.xml >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-rag-graph-engine
+          path: |
+            rag_graph_engine/coverage.xml
+            rag_graph_engine/junit.xml
+          if-no-files-found: ignore
+
+  portal:
+    name: portal (lint, build, vitest >= 90%)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "22.22.2"
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+      - name: npm ci
+        working-directory: portal
+        run: npm ci --no-audit --no-fund
+      - name: lint (zero warnings)
+        working-directory: portal
+        run: npm run lint
+      - name: typecheck e build
+        working-directory: portal
+        run: npm run build
+      # thresholds de 90% ficam em vite.config.ts; o teste de contrato lê os openapi.yaml dos outros módulos
+      - name: vitest com cobertura
+        working-directory: portal
+        run: npm run test:coverage -- --reporter=default --reporter=json --outputFile.json=test-results.json
+      - name: resumo de testes e cobertura
+        if: always() && hashFiles('portal/coverage/coverage-summary.json') != ''
+        run: python3 scripts/ci_summary.py vitest portal portal/test-results.json portal/coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-portal
+          path: |
+            portal/coverage
+            portal/test-results.json
+          if-no-files-found: ignore
+
+  infra:
+    name: testes de infraestrutura
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: instalar pytest e PyYAML
+        run: python -m pip install --quiet pytest pyyaml
+      - name: pytest infra
+        run: python -m pytest infra/tests -q
+      - name: compose config
+        run: docker compose config -q

@@ -12,6 +12,10 @@ contract_providers:
   - DocuSign
 rules:
   - id: RAG-HYBRID-WEIGHTS
+    service: ContractSigningService
+    table: rag_feature_embeddings
+    event: contract-signing-events
+    provider: D4Sign
     name: Pesos da Busca Semantica Hibrida
     category: retrieval
     tier: ALL
@@ -20,6 +24,10 @@ rules:
     top_k_default: 5
     description: "Combina 45% de score lexical BM25 com 55% de similaridade vetorial cosseno para equilibrar termos exatos e semantica."
   - id: RAG-CITATION-REQUIRED
+    service: ContractSigningService
+    table: rag_feature_embeddings
+    event: contract-signing-events
+    provider: D4Sign
     name: Obrigatoriedade de Citacao de Fonte
     category: governance
     tier: ALL
@@ -28,6 +36,10 @@ rules:
     min_confidence_score: 0.15
     description: "Todo resultado retornado pelo motor RAG deve incluir caminho do arquivo, ID da regra e versao."
   - id: RAG-GRAPHIFY-DEPTH
+    service: ContractSigningService
+    table: rag_feature_embeddings
+    event: contract-signing-events
+    provider: DocuSign
     name: Profundidade de Subgrafo Graphify
     category: graph
     tier: ALL

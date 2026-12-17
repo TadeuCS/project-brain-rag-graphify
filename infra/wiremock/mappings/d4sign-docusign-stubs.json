@@ -3,7 +3,12 @@
     {
       "request": {
         "method": "POST",
-        "urlPathPattern": "/api/v1/(d4sign|docusign)/envelopes"
+        "urlPathPattern": "/api/v1/(d4sign|docusign)/envelopes",
+        "headers": {
+          "Idempotency-Key": {
+            "matches": ".+"
+          }
+        }
       },
       "response": {
         "status": 201,
@@ -11,7 +16,7 @@
           "Content-Type": "application/json"
         },
         "jsonBody": {
-          "envelopeId": "env-{{randomValue type='UUID'}}",
+          "envelopeId": "env-{{request.headers.[Idempotency-Key]}}",
           "status": "SENT",
           "provider": "SANDBOX_MOCK"
         }
@@ -28,7 +33,7 @@
           "Content-Type": "application/json"
         },
         "jsonBody": {
-          "envelopeId": "{{request.pathSegments.[3]}}",
+          "envelopeId": "{{request.pathSegments.[4]}}",
           "status": "SIGNED",
           "signedAt": "2026-12-18T14:30:00Z"
         }

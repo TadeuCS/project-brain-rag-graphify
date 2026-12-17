@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: Contracts Worker API
+  version: 1.0.0
+  description: Lista paginada de contratos e webhook de assinatura. Contrato consumido pelo portal (aba Contratos).
+servers:
+  - url: http://localhost:8080
+paths:
+  /contracts:
+    get:
+      summary: Lista contratos, do mais recente ao mais antigo (updatedAt desc, contractNumber asc)
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        "200":
+          description: Página de contratos
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ContractPage"}
+        "400": {$ref: "#/components/responses/Error"}
+components:
+  responses:
+    Error:
+      description: Parâmetro inválido
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}
+  schemas:
+    ContractSummary:
+      type: object
+      required: [contractNumber, customerTier, status, externalEnvelopeId, updatedAt]
+      properties:
+        contractNumber: {type: string, example: CT-1001}
+        customerTier: {type: string, example: ENTERPRISE}
+        status:
+          type: string
+          enum: [PENDING, SENT, SIGNED, EXPIRED, FAILED]
+        externalEnvelopeId: {type: string, nullable: true}
+        updatedAt: {type: string, format: date-time}
+    ContractPage:
+      type: object
+      required: [items, page, size, totalElements]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/ContractSummary"}}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer}

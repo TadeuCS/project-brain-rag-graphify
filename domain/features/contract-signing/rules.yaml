@@ -16,6 +16,10 @@ contract_providers:
   - DocuSign
 rules:
   - id: CS-PENALTY-ENTERPRISE
+    service: ContractSigningService
+    table: contract_records
+    event: contract-signing-events
+    provider: D4Sign
     name: Multa Contratual Cliente Enterprise
     category: penalty
     tier: ENTERPRISE
@@ -23,6 +27,10 @@ rules:
     grace_period_days: 5
     description: "Multa rescisoria ou por atraso de 2.0% sobre o valor mensal para clientes Enterprise, com carencia de 5 dias uteis."
   - id: CS-PENALTY-STANDARD
+    service: ContractSigningService
+    table: contract_records
+    event: contract-signing-events
+    provider: D4Sign
     name: Multa Contratual Cliente Standard/Starter
     category: penalty
     tier: STANDARD
@@ -30,6 +38,10 @@ rules:
     grace_period_days: 2
     description: "Multa contratual de 5.0% sobre o valor da parcela para planos Standard/Starter, com carencia de 2 dias uteis."
   - id: CS-SLA-SIGNING
+    service: ContractSigningService
+    table: contract_records
+    event: contract-signing-events
+    provider: D4Sign
     name: SLA de Envio e Assinatura de Contrato
     category: sla
     tier: ALL
@@ -38,6 +50,10 @@ rules:
     reconcile_cron_minutes: 5
     description: "O worker deve despachar o contrato para S3 e provedor em ate 15s; envelopes expiram em 72h com reconciliacao a cada 5 minutos."
   - id: CS-IDEMPOTENCY-TTL
+    service: IdempotencyService
+    table: contract_idempotency_keys
+    event: contract-signing-events
+    provider: D4Sign
     name: Janela de Idempotencia Distribuida
     category: resilience
     tier: ALL
@@ -45,6 +61,10 @@ rules:
     postgres_unique_constraint: true
     description: "Toda requisicao SQS exige Idempotency-Key valida no Redis (TTL 24h) e persistida com constraint unica no Postgres."
   - id: CS-NOTIFY-CHANNELS
+    service: ContractSigningService
+    table: contract_records
+    event: contract-signing-events
+    provider: DocuSign
     name: Canais de Notificacao de Assinatura
     category: notification
     tier: ALL
