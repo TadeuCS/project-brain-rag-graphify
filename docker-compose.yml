@@ -1,7 +1,13 @@
+# Stack local do Project Brain. Portas publicadas só em 127.0.0.1; imagens com versão fixa.
+# Segredo do webhook: exporte CONTRACTS_WEBHOOK_HMAC_SECRET antes de subir (vazio rejeita todo webhook).
+x-dev-defaults: &dev-defaults
+  restart: unless-stopped
+
 services:
   app-dev:
     image: mcr.microsoft.com/devcontainers/base:ubuntu-24.04
     container_name: brain-app-dev
+    mem_limit: 512m
     volumes:
       - .:/workspace:cached
     command: sleep infinity
@@ -19,14 +25,16 @@ services:
         condition: service_healthy
 
   postgres:
-    image: pgvector/pgvector:pg16
+    <<: *dev-defaults
+    image: pgvector/pgvector:0.8.0-pg16
     container_name: brain-postgres
+    mem_limit: 512m
     environment:
       POSTGRES_DB: project_brain
       POSTGRES_USER: brain_user
-      POSTGRES_PASSWORD: brain_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brain_dev_password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -37,11 +45,13 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    <<: *dev-defaults
+    image: redis:7.4.1-alpine
     container_name: brain-redis
+    mem_limit: 256m
     ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes
+      - "127.0.0.1:6379:6379"
+    command: redis-server --appendonly yes --maxmemory 128mb
     volumes:
       - redis_data:/data
     healthcheck:
@@ -51,15 +61,17 @@ services:
       retries: 5
 
   localstack:
-    image: localstack/localstack:latest
+    <<: *dev-defaults
+    image: localstack/localstack:3.8.1
     container_name: brain-localstack
+    mem_limit: 1g
     environment:
-      SERVICES: s3,sqs,rds,secretsmanager,ssm
+      SERVICES: s3,sqs
       DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
     ports:
-      - "4566:4566"
+      - "127.0.0.1:4566:4566"
     volumes:
       - localstack_data:/var/lib/localstack
     healthcheck:
@@ -68,39 +80,111 @@ services:
       timeout: 5s
       retries: 10
 
-  evolution-api:
-    image: atendai/evolution-api:latest
-    container_name: brain-evolution-api
+  # One-shot: cria bucket, fila, DLQ e redrivePolicy (infra/localstack/init-aws.sh) e termina.
+  localstack-init:
+    image: amazon/aws-cli:2.22.7
+    container_name: brain-localstack-init
+    mem_limit: 256m
+    restart: "no"
+    entrypoint: ["/bin/bash", "/init-aws.sh"]
     environment:
-      SERVER_PORT: 8080
-      AUTHENTICATION_API_KEY: dev-evolution-api-key
-      DATABASE_ENABLED: "false"
-      CACHE_REDIS_ENABLED: "true"
-      CACHE_REDIS_URI: redis://redis:6379/1
-    ports:
-      - "8080:8080"
+      AWS_ENDPOINT: http://localstack:4566
+    volumes:
+      - ./infra/localstack/init-aws.sh:/init-aws.sh:ro
     depends_on:
-      redis:
+      localstack:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/ >/dev/null 2>&1 || curl -sf http://localhost:8080/ >/dev/null 2>&1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
 
   wiremock:
-    image: wiremock/wiremock:latest
+    <<: *dev-defaults
+    image: wiremock/wiremock:3.9.2
     container_name: brain-wiremock
+    mem_limit: 512m
     ports:
-      - "8089:8080"
+      - "127.0.0.1:8089:8080"
     volumes:
       - ./infra/wiremock:/home/wiremock:ro
     command: ["--global-response-templating", "--verbose"]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/__admin/health >/dev/null 2>&1 || curl -sf http://localhost:8080/__admin/health >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/__admin/health >/dev/null 2>&1 || curl -sf http://localhost:8080/__admin/health >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  contracts-worker:
+    <<: *dev-defaults
+    build: ./contracts-worker
+    image: brain/contracts-worker:local
+    container_name: brain-contracts-worker
+    mem_limit: 768m
+    environment:
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/project_brain
+      POSTGRES_USER: brain_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brain_dev_password}
+      REDIS_HOST: redis
+      AWS_ENDPOINT: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      CONTRACTS_SQS_QUEUE_URL: http://localstack:4566/000000000000/contract-signing-events
+      CONTRACTS_SQS_DLQ_URL: http://localstack:4566/000000000000/contract-signing-events-dlq
+      CONTRACT_PROVIDER_URL: http://wiremock:8080
+      # Evolution API (WhatsApp) não faz parte da stack local: o aviso falha e é só logado.
+      EVOLUTION_API_URL: http://wiremock:8080
+      CONTRACTS_WEBHOOK_HMAC_SECRET: ${CONTRACTS_WEBHOOK_HMAC_SECRET:-}
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      wiremock:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+
+  rag-graph-engine:
+    <<: *dev-defaults
+    build: ./rag_graph_engine
+    image: brain/rag-graph-engine:local
+    container_name: brain-rag-graph-engine
+    mem_limit: 512m
+    volumes:
+      - ./domain:/app/domain:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/graph', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  portal:
+    <<: *dev-defaults
+    build: ./portal
+    image: brain/portal:local
+    container_name: brain-portal
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:5173:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      rag-graph-engine:
+        condition: service_healthy
+      contracts-worker:
+        condition: service_healthy
 
 volumes:
   postgres_data:
