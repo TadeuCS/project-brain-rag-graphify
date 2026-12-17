@@ -48,6 +48,9 @@ public class ContractProcessor {
             var outcome = lock.withLock(event.contractNumber(), () -> send(event));
             idempotency.complete(event.idempotencyKey());
             return outcome;
+        } catch (ContractLockedException locked) {
+            // another worker holds the contract: its idempotency state is not ours to delete
+            throw locked;
         } catch (RuntimeException e) {
             try {
                 idempotency.release(event.idempotencyKey());

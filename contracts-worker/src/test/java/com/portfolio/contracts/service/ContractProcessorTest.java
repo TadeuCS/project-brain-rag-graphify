@@ -180,12 +180,12 @@ class ContractProcessorTest {
     }
 
     @Test
-    @DisplayName("lock ocupado por outro worker libera a idempotência e propaga")
-    void shouldReleaseWhenLockIsHeld() {
+    @DisplayName("lock ocupado por outro worker propaga sem liberar a chave de idempotência")
+    void shouldNotReleaseKeyWhenLockIsHeld() {
         when(lock.withLock(anyString(), any(Supplier.class))).thenThrow(new ContractLockedException("CT-001"));
 
         assertThatThrownBy(() -> processor.process(event())).isInstanceOf(ContractLockedException.class);
-        verify(idempotency).release("idem-1");
+        verify(idempotency, never()).release(anyString());
     }
 
     @Test
