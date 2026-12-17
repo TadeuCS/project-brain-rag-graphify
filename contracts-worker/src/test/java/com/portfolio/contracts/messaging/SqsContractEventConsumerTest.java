@@ -139,9 +139,9 @@ class SqsContractEventConsumerTest {
     }
 
     @Test
-    @DisplayName("contrato ocupado na última entrega não vira FAILED nem vai para a DLQ pelo app")
-    void shouldNotFailContractWhenBusyOnLastDelivery() throws Exception {
-        deliver(message(body(), 3));
+    @DisplayName("contrato ocupado antes da última entrega: mantém a mensagem na fila")
+    void shouldKeepMessageWhenBusyBeforeLastDelivery() throws Exception {
+        deliver(message(body(), 2));
         doThrow(new ContractLockedException("CT-001")).when(processor).process(any());
 
         consumer.pollOnce();
@@ -149,12 +149,32 @@ class SqsContractEventConsumerTest {
         verify(processor, never()).handleExhausted(any());
         verify(sqs, never()).sendMessage(any(SendMessageRequest.class));
         verify(sqs, never()).deleteMessage(any(DeleteMessageRequest.class));
+    }
 
-        doThrow(new ContractInProgressException("idem-1")).when(processor).process(any());
+    @Test
+    @DisplayName("contrato ocupado na última entrega vai para a DLQ pelo app sem marcar FAILED")
+    void shouldDeadLetterWithoutFailingContractWhenBusyOnLastDelivery() throws Exception {
+        String body = body();
+        deliver(message(body, 3));
+        doThrow(new ContractLockedException("CT-001")).when(processor).process(any());
+
         consumer.pollOnce();
 
         verify(processor, never()).handleExhausted(any());
-        verify(sqs, never()).sendMessage(any(SendMessageRequest.class));
+        verify(sqs).sendMessage(SendMessageRequest.builder().queueUrl("http://q/dlq").messageBody(body).build());
+        verify(sqs).deleteMessage(DeleteMessageRequest.builder().queueUrl("http://q/main").receiptHandle("rh1").build());
+    }
+
+    @Test
+    @DisplayName("evento já em processamento na última entrega vai para a DLQ sem marcar FAILED")
+    void shouldDeadLetterWhenInProgressOnLastDelivery() throws Exception {
+        deliver(message(body(), 3));
+        doThrow(new ContractInProgressException("idem-1")).when(processor).process(any());
+
+        consumer.pollOnce();
+
+        verify(processor, never()).handleExhausted(any());
+        verify(sqs).sendMessage(any(SendMessageRequest.class));
     }
 
     @Test

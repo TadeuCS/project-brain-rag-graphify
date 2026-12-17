@@ -91,8 +91,10 @@ provedor 5xx (retry com backoff e depois erro), S3 indisponível, HMAC inválido
 - `ContractEvent.pdfContent` trafega em base64 no SQS (limite de 256 KB): o `ContractEvent` rejeita PDFs acima de
   `MAX_PDF_BYTES` (~189 KB) com erro claro (no consumidor a mensagem vai para a DLQ como malformada); para PDFs grandes,
   enviar só a referência S3.
-- Eventos com contrato ocupado (`ContractLockedException`/`ContractInProgressException`) nunca marcam FAILED nem vão para a
-  DLQ pelo app, mesmo na última entrega; a política de redrive da fila (`maxReceiveCount`) é a proteção final.
+- Eventos com contrato ocupado (`ContractLockedException`/`ContractInProgressException`) nunca marcam FAILED; na última
+  entrega (`max-receive-count`) o app os envia para a DLQ sem alterar o contrato. A fila e a DLQ com `redrivePolicy` são
+  criadas por `infra/localstack/init-aws.sh` (chamado por `scripts/bootstrap-dev.sh`; o `docker-compose.yml` não o monta
+  sozinho, então rode o script depois de subir o LocalStack).
 - `handleExhausted` só leva PENDING a FAILED; contratos SENT ficam para o reconciliador. Se o provedor devolver 4xx na
   consulta de status, o reconciliador ainda expira contratos vencidos; 5xx/indisponível mantém o fail-safe (não expira).
 - Falha ao enviar para a DLQ é logada (sem corpo da mensagem) e não aborta o lote; a mensagem permanece na fila.

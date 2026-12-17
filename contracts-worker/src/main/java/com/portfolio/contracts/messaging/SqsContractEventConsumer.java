@@ -75,9 +75,14 @@ public class SqsContractEventConsumer {
             processor.process(event);
             delete(message);
         } catch (ContractLockedException | ContractInProgressException busy) {
-            // another worker owns the contract: not a processing failure, so it never marks FAILED or dead-letters
-            // here; the queue redrive policy (maxReceiveCount) is the final guard
-            log.warn("Event {} is busy, will be redelivered", event.idempotencyKey());
+            // another worker owns the contract: not a processing failure, so it never marks FAILED
+            if (receiveCount(message) >= aws.maxReceiveCount()) {
+                log.error("Event {} still busy after {} deliveries, sending to DLQ without failing the contract",
+                        event.idempotencyKey(), aws.maxReceiveCount());
+                deadLetter(message);
+            } else {
+                log.warn("Event {} is busy, will be redelivered", event.idempotencyKey());
+            }
         } catch (RuntimeException e) {
             if (receiveCount(message) >= aws.maxReceiveCount()) {
                 log.error("Event {} exhausted {} deliveries, sending to DLQ", event.idempotencyKey(),
