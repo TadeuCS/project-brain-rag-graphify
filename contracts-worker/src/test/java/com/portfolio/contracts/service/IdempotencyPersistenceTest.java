@@ -71,4 +71,15 @@ class IdempotencyPersistenceTest {
         assertThat(second.duplicate()).isTrue();
         assertThat(repository.count()).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("chave órfã no Redis, sem linha no banco, é reassumida em vez de ficar presa")
+    void shouldReassumeOrphanKeyAgainstRealDatabase() {
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(false);
+
+        var claim = service.claim("k3", ID);
+
+        assertThat(claim.duplicate()).isFalse();
+        assertThat(repository.existsById("k3")).isTrue();
+    }
 }

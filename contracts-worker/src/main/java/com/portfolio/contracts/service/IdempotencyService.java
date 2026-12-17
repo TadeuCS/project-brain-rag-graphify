@@ -41,21 +41,33 @@ public class IdempotencyService {
 
     public Claim claim(String key, UUID contractId) {
         if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(redisKey(key), "1", ttl))) {
-            return duplicateOrTakeover(key);
+            return duplicateOrTakeover(key, contractId);
         }
         try {
-            repository.saveAndFlush(new IdempotencyKeyRecord(key, contractId, PROCESSING, Instant.now(clock)));
-            return new Claim(false, Optional.empty());
-        } catch (DataIntegrityViolationException duplicate) {
-            return duplicateOrTakeover(key);
+            return insert(key, contractId).orElseGet(() -> duplicateOrTakeover(key, contractId));
         } catch (RuntimeException e) {
             redis.delete(redisKey(key));
             throw e;
         }
     }
 
-    private Claim duplicateOrTakeover(String key) {
+    /** Empty when the unique constraint says the key already exists. */
+    private Optional<Claim> insert(String key, UUID contractId) {
+        try {
+            repository.saveAndFlush(new IdempotencyKeyRecord(key, contractId, PROCESSING, Instant.now(clock)));
+            return Optional.of(new Claim(false, Optional.empty()));
+        } catch (DataIntegrityViolationException duplicate) {
+            return Optional.empty();
+        }
+    }
+
+    private Claim duplicateOrTakeover(String key, UUID contractId) {
         var previous = repository.findById(key);
+        if (previous.isEmpty()) {
+            // key stuck in Redis without a database row (worker died before the insert, or release lost the delete):
+            // nobody owns it, so reassume instead of looping on "in progress" until the TTL
+            return insert(key, contractId).orElseGet(() -> new Claim(true, repository.findById(key)));
+        }
         var now = Instant.now(clock);
         var stale = previous.filter(p -> PROCESSING.equals(p.getStatus())
                 && p.getCreatedAt().plus(staleAfter).isBefore(now));

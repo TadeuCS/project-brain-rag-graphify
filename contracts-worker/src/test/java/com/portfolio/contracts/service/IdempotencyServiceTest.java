@@ -179,4 +179,30 @@ class IdempotencyServiceTest {
 
         assertThat(service.claim("k1", ID).duplicate()).isTrue();
     }
+
+    @Test
+    @DisplayName("chave órfã no Redis (sem registro no Postgres) é reassumida e gravada")
+    void shouldReassumeOrphanRedisKey() {
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(false);
+        when(repo.findById("k1")).thenReturn(Optional.empty());
+
+        var claim = service.claim("k1", ID);
+
+        assertThat(claim.duplicate()).isFalse();
+        verify(repo).saveAndFlush(any(IdempotencyKeyRecord.class));
+    }
+
+    @Test
+    @DisplayName("chave órfã no Redis perde a corrida para outra transação e vira duplicata")
+    void shouldReportDuplicateWhenOrphanReassumptionLosesRace() {
+        var winner = new IdempotencyKeyRecord("k1", ID, "PROCESSING", NOW);
+        when(ops.setIfAbsent(any(), any(), any(Duration.class))).thenReturn(false);
+        when(repo.findById("k1")).thenReturn(Optional.empty()).thenReturn(Optional.of(winner));
+        when(repo.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup"));
+
+        var claim = service.claim("k1", ID);
+
+        assertThat(claim.duplicate()).isTrue();
+        assertThat(claim.previous()).contains(winner);
+    }
 }
