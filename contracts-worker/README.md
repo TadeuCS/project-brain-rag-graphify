@@ -74,21 +74,29 @@ reentregas). Se o envelope for criado e o `save` falhar, o reprocessamento reenv
 mesmo envelope; se o contrato já tiver `external_envelope_id`, nenhum envelope novo é criado. O telefone nulo é omitido
 do corpo.
 
+Atenção: o dedup no provedor só vale se ele honrar `Idempotency-Key`. D4Sign e DocuSign reais podem não honrar; nesse
+caso a proteção contra envelope duplicado fica só no `external_envelope_id` salvo e no lock, e uma janela residual
+(envelope criado, `save` perdido, outro worker) exige conferência no provedor. No WireMock o stub devolve
+`envelopeId = env-<Idempotency-Key>`, determinístico, o que demonstra o dedup.
+
 Os stubs do provedor ficam em `infra/wiremock/mappings/` (o stub de criação exige o header `Idempotency-Key`). O corpo do webhook esperado é
 `{"envelopeId":"...","status":"SIGNED"}`.
 
 ## Testes
 
 ```bash
-mvn test   # 116 testes unitários, sem containers; relatório JaCoCo em target/site/jacoco
+mvn verify   # ~129 testes sem containers (H2 em memória só nos testes); relatório JaCoCo em target/site/jacoco
 ```
 
-Cobertura de instruções: ~94% (somente `AppConfig` e `main` ficam sem cobertura). Cenários de falha cobertos:
-provedor 5xx (retry com backoff e depois erro), S3 indisponível, HMAC inválido (401), evento duplicado, lock ocupado e DLQ.
+Cobertura de instruções: ~97%. Cenários de falha cobertos: provedor 5xx (retry com backoff e depois erro), S3
+indisponível, HMAC inválido (401), evento duplicado (inclusive com a chave perdida no Redis, contra um banco real),
+chave órfã no Redis, lock ocupado e DLQ. `ApplicationContextTest` sobe o contexto real (pacote, `AppConfig` e
+`application.yml`) com Redis e repositórios mockados.
 
 ## Limitações conhecidas
 
-- Sem testes de integração com Redis/Postgres/SQS reais (decisão por memória); a constraint única é exercitada por mock.
+- Sem testes de integração com Redis/Postgres/SQS reais (decisão por memória); a constraint única é exercitada em H2
+  (`IdempotencyPersistenceTest`), não em Postgres.
 - `ContractEvent.pdfContent` trafega em base64 no SQS (limite de 256 KB): o `ContractEvent` rejeita PDFs acima de
   `MAX_PDF_BYTES` (~189 KB) com erro claro (no consumidor a mensagem vai para a DLQ como malformada); para PDFs grandes,
   enviar só a referência S3.
@@ -99,4 +107,6 @@ provedor 5xx (retry com backoff e depois erro), S3 indisponível, HMAC inválido
 - `handleExhausted` só leva PENDING a FAILED; contratos SENT ficam para o reconciliador. Se o provedor devolver 4xx na
   consulta de status, o reconciliador ainda expira contratos vencidos; 5xx/indisponível mantém o fail-safe (não expira).
 - Falha ao enviar para a DLQ é logada (sem corpo da mensagem) e não aborta o lote; a mensagem permanece na fila.
-- Se o worker cair entre a reserva da chave e o registro no Postgres, a chave do Redis só expira após o TTL.
+- Se o worker cair entre a reserva da chave e o registro no Postgres, a chave órfã do Redis é reassumida na próxima entrega.
+- Lock ocupado (`ContractLockedException`) não libera a chave de idempotência; se ela ficou `PROCESSING`, só é reassumida
+  após 2x o TTL do lock, e entregas nesse intervalo contam para o `max-receive-count`.

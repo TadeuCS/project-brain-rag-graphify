@@ -16,7 +16,7 @@
           "Content-Type": "application/json"
         },
         "jsonBody": {
-          "envelopeId": "env-{{randomValue type='UUID'}}",
+          "envelopeId": "env-{{request.headers.[Idempotency-Key]}}",
           "status": "SENT",
           "provider": "SANDBOX_MOCK"
         }
