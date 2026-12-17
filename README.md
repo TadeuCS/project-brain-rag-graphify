@@ -1,5 +1,7 @@
 # Project Brain RAG Graphify
 
+![CI](https://github.com/TadeuCS/project-brain-rag-graphify/actions/workflows/ci.yml/badge.svg?branch=main)
+
 Base de conhecimento de regras de negócio (busca híbrida RAG + grafo) e um worker idempotente de assinatura de contratos, com portal web. Tudo sobe com um único `docker-compose.yml`.
 
 ![contracts-worker tests](https://img.shields.io/badge/contracts--worker%20tests-139%20passing-brightgreen)
@@ -104,7 +106,7 @@ worker validam as respostas reais contra o próprio `openapi.yaml`.
 
 ## Estado e limitações
 
-Projeto de portfólio, rodando apenas em ambiente local. Nada foi publicado ou implantado, e o repositório ainda não tem remoto: o workflow de CI nunca rodou no GitHub; os números acima vêm de medição local.
+Projeto de portfólio, rodando apenas em ambiente local. Nada foi implantado. CI executado no GitHub Actions: workflow `ci` verde na `main` em 2026-12-17, commit `3dd5dfb`, com os jobs rag_graph_engine (pytest-cov >= 90%), contracts-worker (JaCoCo >= 90%), testes de infraestrutura e portal (lint, build, vitest >= 90%). Os badges de testes e cobertura são estáticos e vêm de medição local de 2026-12-17 (antes da reescrita do histórico; o SHA original não existe mais).
 
 - `GET /contracts` sem autenticação e sem paginação na UI do portal (só a primeira página de 100).
 - Dockerfiles do worker e do portal ainda sem build de ponta a ponta validado; Sonar e testes e2e com a stack de pé pendentes.
