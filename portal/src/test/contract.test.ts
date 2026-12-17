@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { graph, search } from './fixtures';
+import { contractPage, graph, search } from './fixtures';
 import { handle } from '../../mock/app.mjs';
 import { createClient } from '../api/client';
-import { NODE_TYPES } from '../api/types';
+import { CONTRACT_STATUSES, NODE_TYPES } from '../api/types';
 
 // Snapshot de rag_graph_engine/openapi.yaml (branch feat/phase-3b-hybrid-search).
 // Parse simples: o arquivo usa `required: [a, b]` em uma linha por schema.
@@ -171,5 +171,48 @@ describe('contrato openapi do engine', () => {
       'SearchResult.citation.rule_id: esperado string, veio number',
     ]);
     expect(typeErrors('Citation', { file: 'f', rule_id: null, version: '1', text: 't' })).toEqual([]);
+  });
+});
+
+describe('contrato openapi do contracts-worker', () => {
+  const cw = readFileSync('src/test/contracts.openapi.snapshot.yaml', 'utf8');
+  const required = (schema: string) => {
+    const block = cw.split(/^ {4}(?=\w+:\s*$)/m).find((b) => b.startsWith(`${schema}:`)) ?? '';
+    return block.match(/required: \[([^\]]+)\]/)?.[1]!.split(',').map((x) => x.trim()) ?? [];
+  };
+  const statuses = cw.match(/enum: \[([^\]]+)\]/)![1]!.split(',').map((x) => x.trim());
+
+  it('snapshots do portal sao identicos aos openapi.yaml dos servicos (detecta drift)', () => {
+    expect(yaml).toBe(readFileSync('../rag_graph_engine/openapi.yaml', 'utf8'));
+    expect(cw).toBe(readFileSync('../contracts-worker/openapi.yaml', 'utf8'));
+  });
+
+  it('CONTRACT_STATUSES do cliente e igual ao enum de status do snapshot', () => {
+    expect([...CONTRACT_STATUSES]).toEqual(statuses);
+  });
+
+  it('fixtures e mock respeitam ContractPage e ContractSummary (chaves e tipos)', () => {
+    const mocked = handle('/contracts').body as typeof contractPage;
+    for (const page of [contractPage, mocked]) {
+      expect(keysOf(page).sort()).toEqual([...required('ContractPage')].sort());
+      expect(page.items.length).toBeGreaterThan(0);
+      for (const c of page.items) {
+        expect(keysOf(c).sort()).toEqual([...required('ContractSummary')].sort());
+        expect(statuses).toContain(c.status);
+        expect(typeof c.customerTier).toBe('string');
+        expect(c.externalEnvelopeId === null || typeof c.externalEnvelopeId === 'string').toBe(true);
+        expect(Number.isNaN(Date.parse(c.updatedAt))).toBe(false);
+      }
+    }
+  });
+
+  it('mock valida page e size como o worker (size 1..100)', () => {
+    expect(handle('/contracts?size=100').status).toBe(200);
+    for (const q of ['size=0', 'size=101', 'page=-1', 'size=abc']) {
+      const r = handle(`/contracts?${q}`);
+      expect(r.status, q).toBe(400);
+      expect(keysOf(r.body)).toEqual(['error']);
+    }
+    expect((handle('/contracts?size=2').body as typeof contractPage).items).toHaveLength(2);
   });
 });

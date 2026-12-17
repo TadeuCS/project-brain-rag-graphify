@@ -1,5 +1,5 @@
 // Mock local (stdlib) que imita o rag_graph_engine real (porta 8000) conforme openapi.yaml da 3b.
-// `/contracts` NAO existe no engine: e o contrato proprio do contracts-worker (backlog), servido aqui so para dev.
+// `/contracts` e do contracts-worker (contracts-worker/openapi.yaml), servido aqui so para dev.
 
 // Chaves reais do graph_builder da 3b: Feature {version, owner, rules_path, spec_path}; BusinessRule {...regra, feature, version, source_path}.
 const featureMeta = (feature, version) => ({ version, owner: 'core-team', rules_path: `domain/features/${feature}/rules.yaml`, spec_path: `domain/features/${feature}/spec.md` });
@@ -27,11 +27,11 @@ export const edges = [
 ].map(([source, target, relation]) => ({ source, target, relation }));
 
 export const contracts = [
-  ['CT-1001', 'Acme Ltda', 'SIGNED', 'env-8f21'], ['CT-1002', 'Globex SA', 'SENT', 'env-8f22'],
-  ['CT-1003', 'Initech', 'PENDING', null], ['CT-1004', 'Umbrella Corp', 'EXPIRED', 'env-8f19'],
-  ['CT-1005', 'Hooli', 'FAILED', null], ['CT-1006', 'Stark Industries', 'SIGNED', 'env-8f30'],
-].map(([contractNumber, customer, status, externalEnvelopeId], i) => ({
-  contractNumber, customer, status, externalEnvelopeId, updatedAt: `2026-12-${String(10 + i).padStart(2, '0')}T14:30:00Z`,
+  ['CT-1001', 'ENTERPRISE', 'SIGNED', 'env-8f21'], ['CT-1002', 'STANDARD', 'SENT', 'env-8f22'],
+  ['CT-1003', 'STANDARD', 'PENDING', null], ['CT-1004', 'ENTERPRISE', 'EXPIRED', 'env-8f19'],
+  ['CT-1005', 'STANDARD', 'FAILED', null], ['CT-1006', 'ENTERPRISE', 'SIGNED', 'env-8f30'],
+].map(([contractNumber, customerTier, status, externalEnvelopeId], i) => ({
+  contractNumber, customerTier, status, externalEnvelopeId, updatedAt: `2026-12-${String(10 + i).padStart(2, '0')}T14:30:00Z`,
 }));
 
 const intParam = (raw, def, min, max) => {
@@ -89,6 +89,12 @@ export function handle(pathAndQuery) {
     if (topK === null) return { status: 400, body: { error: 'top_k deve ser inteiro entre 1 e 50' } };
     return { status: 200, body: { query: q, results: search(q, topK) } };
   }
-  if (url.pathname === '/contracts') return { status: 200, body: contracts };
+  if (url.pathname === '/contracts') {
+    const page = intParam(p.get('page'), 0, 0, Number.MAX_SAFE_INTEGER);
+    const size = intParam(p.get('size'), 20, 1, 100);
+    if (page === null || size === null) return { status: 400, body: { error: 'page must be >= 0 and size between 1 and 100' } };
+    const ordered = [...contracts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.contractNumber.localeCompare(b.contractNumber));
+    return { status: 200, body: { items: ordered.slice(page * size, page * size + size), page, size, totalElements: contracts.length } };
+  }
   return { status: 404, body: { error: 'not found' } };
 }

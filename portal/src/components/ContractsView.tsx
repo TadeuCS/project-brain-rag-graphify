@@ -27,17 +27,23 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
         </select>
       </div>
       <StateView state={state} onRetry={reload} emptyMessage="">
-        {(all) => {
+        {({ items: all, totalElements }) => {
           const rows = filter ? all.filter((c) => c.status === filter) : all;
           if (rows.length === 0) return <p className="state">Nenhum contrato encontrado.</p>;
           return (
+            <>
+            {totalElements > all.length && (
+              <p className="state">
+                Mostrando {all.length} de {totalElements} contratos (os mais recentes).
+              </p>
+            )}
             <div className="table-wrap">
               <table>
                 <caption className="sr-only">Contratos e seus status</caption>
                 <thead>
                   <tr>
                     <th scope="col">Contrato</th>
-                    <th scope="col">Cliente</th>
+                    <th scope="col">Perfil</th>
                     <th scope="col">Status</th>
                     <th scope="col">Envelope</th>
                     <th scope="col">Atualizado (UTC)</th>
@@ -47,7 +53,7 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
                   {rows.map((c) => (
                     <tr key={c.contractNumber}>
                       <td>{c.contractNumber}</td>
-                      <td>{c.customer}</td>
+                      <td>{c.customerTier}</td>
                       <td>
                         <span className="badge" data-status={c.status}>
                           {c.status}
@@ -60,6 +66,7 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
                 </tbody>
               </table>
             </div>
+            </>
           );
         }}
       </StateView>

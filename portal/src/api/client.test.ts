@@ -54,18 +54,18 @@ describe('cliente da API', () => {
   });
 
   it('carrega contratos da base propria do contracts-worker', async () => {
-    const fetchMock = vi.fn(() => json([]));
+    const fetchMock = vi.fn(() => json({ items: [], page: 0, size: 100, totalElements: 0 }));
 
-    expect(await make(fetchMock, '/cw').getContracts()).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledWith('/cw/contracts', expect.anything());
+    expect(await make(fetchMock, '/cw').getContracts()).toEqual({ items: [], page: 0, size: 100, totalElements: 0 });
+    expect(fetchMock).toHaveBeenCalledWith('/cw/contracts?page=0&size=100', expect.anything());
   });
 
   it('usa /contracts-api como base de contratos por padrao', async () => {
-    const fetchMock = vi.fn(() => json([]));
+    const fetchMock = vi.fn(() => json({ items: [], page: 0, size: 100, totalElements: 0 }));
 
     await make(fetchMock).getContracts();
 
-    expect(fetchMock).toHaveBeenCalledWith('/contracts-api/contracts', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith('/contracts-api/contracts?page=0&size=100', expect.anything());
   });
 
   it('expoe a mensagem {error} do engine no ApiError (400/404)', async () => {

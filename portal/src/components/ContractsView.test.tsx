@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ContractsView } from './ContractsView';
-import { fakeClient } from '../test/fixtures';
+import { contractPage, fakeClient } from '../test/fixtures';
 
 describe('tabela de contratos', () => {
   it('lista contratos com badge de status', async () => {
@@ -9,6 +9,12 @@ describe('tabela de contratos', () => {
     const row = (await screen.findByText('CT-001')).closest('tr')!;
     expect(within(row).getByText('SIGNED')).toHaveAttribute('data-status', 'SIGNED');
     expect(screen.getAllByRole('row')).toHaveLength(4);
+  });
+
+  it('avisa quando ha mais contratos do que a pagina carregada', async () => {
+    const page = { ...contractPage, totalElements: 250 };
+    render(<ContractsView client={fakeClient({ getContracts: vi.fn().mockResolvedValue(page) })} />);
+    expect(await screen.findByText(/mostrando 3 de 250/i)).toBeInTheDocument();
   });
 
   it('filtra por status', async () => {
@@ -32,8 +38,8 @@ describe('tabela de contratos', () => {
   });
 
   it('mostra traco quando a data de atualizacao e invalida', async () => {
-    const bad = { contractNumber: 'CT-9', customer: 'X', status: 'SENT' as const, externalEnvelopeId: null, updatedAt: 'ontem' };
-    render(<ContractsView client={fakeClient({ getContracts: vi.fn().mockResolvedValue([bad]) })} />);
+    const bad = { contractNumber: 'CT-9', customerTier: 'X', status: 'SENT' as const, externalEnvelopeId: null, updatedAt: 'ontem' };
+    render(<ContractsView client={fakeClient({ getContracts: vi.fn().mockResolvedValue({ items: [bad], page: 0, size: 100, totalElements: 1 }) })} />);
     const row = (await screen.findByText('CT-9')).closest('tr')!;
     const cells = within(row).getAllByRole('cell');
     expect(cells[4]).toHaveTextContent('—');

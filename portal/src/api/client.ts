@@ -1,4 +1,4 @@
-import type { Contract, GraphResponse, SearchResponse } from './types';
+import type { ContractPage, GraphResponse, SearchResponse } from './types';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -24,7 +24,7 @@ async function errorDetail(res: Response): Promise<string | undefined> {
 
 /**
  * `baseUrl` aponta para o rag_graph_engine (/search, /graph, /graph/subgraph).
- * `contractsBaseUrl` e uma base SEPARADA para o contrato proprio `GET /contracts` do contracts-worker (backlog).
+ * `contractsBaseUrl` e uma base SEPARADA para `GET /contracts` do contracts-worker (contracts-worker/openapi.yaml).
  */
 export function createClient(
   baseUrl: string,
@@ -51,7 +51,7 @@ export function createClient(
       if (!inRange(depth, 1, 5)) return Promise.reject(new RangeError('depth deve ser inteiro entre 1 e 5'));
       return get<GraphResponse>(baseUrl, `/graph/subgraph?node=${encodeURIComponent(node)}&depth=${depth}`, signal);
     },
-    getContracts: (signal?: AbortSignal) => get<Contract[]>(contractsBaseUrl, '/contracts', signal),
+    getContracts: (signal?: AbortSignal) => get<ContractPage>(contractsBaseUrl, '/contracts?page=0&size=100', signal),
   };
 }
 

@@ -1,5 +1,5 @@
 import type { ApiClient } from '../api/client';
-import type { Contract, GraphResponse, SearchResponse } from '../api/types';
+import type { Contract, ContractPage, GraphResponse, SearchResponse } from '../api/types';
 
 export const graph: GraphResponse = {
   nodes: [
@@ -27,17 +27,19 @@ export const search: SearchResponse = {
 };
 
 export const contracts: Contract[] = [
-  { contractNumber: 'CT-001', customer: 'Acme', status: 'SIGNED', externalEnvelopeId: 'env-1', updatedAt: '2026-12-10T10:00:00Z' },
-  { contractNumber: 'CT-002', customer: 'Globex', status: 'PENDING', externalEnvelopeId: null, updatedAt: '2026-12-11T10:00:00Z' },
-  { contractNumber: 'CT-003', customer: 'Initech', status: 'FAILED', externalEnvelopeId: null, updatedAt: '2026-12-12T10:00:00Z' },
+  { contractNumber: 'CT-001', customerTier: 'ENTERPRISE', status: 'SIGNED', externalEnvelopeId: 'env-1', updatedAt: '2026-12-10T10:00:00Z' },
+  { contractNumber: 'CT-002', customerTier: 'STANDARD', status: 'PENDING', externalEnvelopeId: null, updatedAt: '2026-12-11T10:00:00Z' },
+  { contractNumber: 'CT-003', customerTier: 'STANDARD', status: 'FAILED', externalEnvelopeId: null, updatedAt: '2026-12-12T10:00:00Z' },
 ];
+
+export const contractPage: ContractPage = { items: contracts, page: 0, size: 100, totalElements: contracts.length };
 
 export function fakeClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
     getGraph: vi.fn().mockResolvedValue(graph),
     getSubgraph: vi.fn().mockResolvedValue(graph),
     search: vi.fn().mockResolvedValue(search),
-    getContracts: vi.fn().mockResolvedValue(contracts),
+    getContracts: vi.fn().mockResolvedValue(contractPage),
     ...overrides,
   };
 }
