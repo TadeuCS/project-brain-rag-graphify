@@ -16,7 +16,7 @@ grafo de conhecimento, busca semântica e painel de status de contratos.
 
 ```bash
 cd portal
-npm install
+npm install   # requer Node ^22.22.2 || ^24.15.0 || >=26 (campo `engines`; exigência do jsdom/vitest; o Dockerfile fixa 22.22.2)
 npm run mock   # mock do engine em http://127.0.0.1:8000 (mesma porta do rag_graph_engine real)
 npm run dev    # portal em http://localhost:5173 (proxy /api e /contracts-api -> 127.0.0.1:8000)
 ```
@@ -58,6 +58,7 @@ O portal pede a primeira página (`size=100`) e avisa quando `totalElements` é 
 
 ## Decisões e limites
 
+- **Imagem (nginx):** o `nginx.conf` expõe só `GET /api/search`, `/api/graph`, `/api/graph/subgraph` e `GET /contracts-api/contracts`; o webhook de assinatura e demais rotas do worker/engine não passam pelo portal.
 - **Produção:** `/api` e `/contracts-api` são proxies do servidor de desenvolvimento do Vite. Em produção é preciso configurar proxy reverso próprio (ou `VITE_API_BASE_URL` / `VITE_CONTRACTS_API_URL` apontando para as APIs) e CORS nas APIs.
 - **Mobile:** verificação de overflow horizontal em 390px com `npm run check:mobile` (precisa de `npm run mock` e `npm run dev` de pé; `BASE_URL`, `CHROMIUM_PATH` e `SHOTS_DIR` opcionais). No mobile o grafo rola horizontalmente dentro do próprio container, em escala 1:1; rótulos truncados têm o texto completo em `<title>`.
 - Layout de grafo em colunas fixas, sem física nem zoom; adequado para dezenas de nós. Para grafos grandes, migrar para `reactflow`.
