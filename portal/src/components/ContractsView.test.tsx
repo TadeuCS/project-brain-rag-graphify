@@ -17,6 +17,15 @@ describe('tabela de contratos', () => {
     expect(await screen.findByText(/mostrando 3 de 250/i)).toBeInTheDocument();
   });
 
+  it('avisa o limite da pagina mesmo quando o filtro nao encontra contratos', async () => {
+    const page = { ...contractPage, totalElements: 250 };
+    render(<ContractsView client={fakeClient({ getContracts: vi.fn().mockResolvedValue(page) })} />);
+    await screen.findByText('CT-001');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /status/i }), 'EXPIRED');
+    expect(screen.getByText(/nenhum contrato/i)).toBeInTheDocument();
+    expect(screen.getByText(/mostrando 3 de 250/i)).toBeInTheDocument();
+  });
+
   it('filtra por status', async () => {
     render(<ContractsView client={fakeClient()} />);
     await screen.findByText('CT-001');

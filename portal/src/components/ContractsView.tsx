@@ -29,14 +29,20 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
       <StateView state={state} onRetry={reload} emptyMessage="">
         {({ items: all, totalElements }) => {
           const rows = filter ? all.filter((c) => c.status === filter) : all;
-          if (rows.length === 0) return <p className="state">Nenhum contrato encontrado.</p>;
+          const notice = totalElements > all.length && (
+            <p className="state">
+              Mostrando {all.length} de {totalElements} contratos (os mais recentes).
+            </p>
+          );
+          if (rows.length === 0) return (
+            <>
+              {notice}
+              <p className="state">Nenhum contrato encontrado.</p>
+            </>
+          );
           return (
             <>
-            {totalElements > all.length && (
-              <p className="state">
-                Mostrando {all.length} de {totalElements} contratos (os mais recentes).
-              </p>
-            )}
+            {notice}
             <div className="table-wrap">
               <table>
                 <caption className="sr-only">Contratos e seus status</caption>
