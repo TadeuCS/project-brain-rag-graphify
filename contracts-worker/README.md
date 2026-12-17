@@ -54,6 +54,7 @@ Transições inválidas lançam `InvalidStatusTransitionException` no domínio; 
 | `ContractProcessor` | PDF (gerador simples, sem dependência) -> S3 -> provedor -> `SENT` |
 | `HttpSignatureProviderClient` | HTTP para `contracts.provider.base-url`; 5xx/IO são retentáveis, 4xx não |
 | `SignatureWebhookController` | `POST /webhooks/signature`; HMAC-SHA256 em tempo constante sobre os bytes brutos do corpo (`X-Signature`); 401, 400, 404 ou 503 (lock) |
+| `ContractsController` | `GET /contracts?page=&size=` paginado (size 1–100), ordenado por `updatedAt` desc e `contractNumber` asc; DTO `ContractSummary` sem campos internos; contrato em [`openapi.yaml`](openapi.yaml) |
 | `ContractReconciler` | `@Scheduled(contracts.reconciler.cron)`; o provedor tem a palavra final, depois expira vencidos |
 | `EvolutionApiClient` | WhatsApp; falha de notificação nunca desfaz o status |
 
@@ -102,8 +103,7 @@ chave órfã no Redis, lock ocupado e DLQ. `ApplicationContextTest` sobe o conte
   enviar só a referência S3.
 - Eventos com contrato ocupado (`ContractLockedException`/`ContractInProgressException`) nunca marcam FAILED; na última
   entrega (`max-receive-count`) o app os envia para a DLQ sem alterar o contrato. A fila e a DLQ com `redrivePolicy` são
-  criadas por `infra/localstack/init-aws.sh` (chamado por `scripts/bootstrap-dev.sh`; o `docker-compose.yml` não o monta
-  sozinho, então rode o script depois de subir o LocalStack).
+  criadas por `infra/localstack/init-aws.sh` (chamado por `scripts/bootstrap-dev.sh` e pelo serviço one-shot `localstack-init` do `docker-compose.yml`; `VisibilityTimeout` padrão de 60s, igual ao TTL do lock).
 - `handleExhausted` só leva PENDING a FAILED; contratos SENT ficam para o reconciliador. Se o provedor devolver 4xx na
   consulta de status, o reconciliador ainda expira contratos vencidos; 5xx/indisponível mantém o fail-safe (não expira).
 - Falha ao enviar para a DLQ é logada (sem corpo da mensagem) e não aborta o lote; a mensagem permanece na fila.

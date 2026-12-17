@@ -35,7 +35,7 @@ Variáveis: `VITE_API_BASE_URL` (engine; padrão `/api`, proxy para `127.0.0.1:8
 
 1. **Grafo**: SVG próprio (sem dependência extra), uma coluna por tipo (Feature, Regra, Serviço, Tabela, Evento, Provedor), filtro por tipo e painel com arquivo e versão da regra ao clicar ou usar Enter/Espaço.
 2. **Busca**: pergunta em linguagem natural; resultados com score, BM25, vetor e a citação `citation.text` devolvida pelo engine.
-3. **Contratos**: tabela com filtro e badge por status (PENDING, SENT, SIGNED, EXPIRED, FAILED).
+3. **Contratos**: tabela (perfil/tier, não o nome do cliente) com filtro e badge por status (PENDING, SENT, SIGNED, EXPIRED, FAILED).
 
 Todas têm estados de carregando, erro (com "Tentar novamente") e vazio. Tema claro/escuro (respeita `prefers-color-scheme`, persiste em `localStorage`), layout responsivo, navegação por teclado, setas nas abas e link "Ir para o conteúdo".
 
@@ -50,8 +50,11 @@ Para atualizar: `git show feat/phase-3b-hybrid-search:rag_graph_engine/openapi.y
 - `GET /graph` e `GET /graph/subgraph?node=&depth=` (`depth` 1–5, padrão 3): nós com `node_type` (Feature, BusinessRule, JavaService, PostgresTable, SqsQueue, ContractProvider) e `metadata` (Feature: `version, owner, rules_path, spec_path`; BusinessRule: campos da regra + `feature, version, source_path`; demais tipos: `{}`). A UI mostra o arquivo de `file ?? source_path ?? rules_path ?? spec_path` e a descrição de `description ?? title`; arestas com `relation`.
 - Erros 400/404 vêm como `{error: string}` e a mensagem aparece na UI.
 
-**Contratos (contrato PRÓPRIO, fora do engine)**: `GET /contracts` não existe no engine. A aba Contratos usa um endpoint
-do `contracts-worker` ainda em backlog, numa base separada (`VITE_CONTRACTS_API_URL`, proxy `/contracts-api`). Hoje só o mock o serve.
+**Contratos (`contracts-worker`, porta 8080)**: `GET /contracts?page=&size=` (`size` 1–100, padrão 20; ordenação `updatedAt` desc, `contractNumber` asc)
+devolve `{items, page, size, totalElements}`; cada item tem `contractNumber, customerTier, status, externalEnvelopeId|null, updatedAt`
+(sem id interno, telefone nem chave S3). O contrato está em `contracts-worker/openapi.yaml`, com snapshot em `src/test/contracts.openapi.snapshot.yaml`.
+O portal pede a primeira página (`size=100`) e avisa quando `totalElements` é maior. Base separada: `VITE_CONTRACTS_API_URL` (proxy `/contracts-api`).
+`contract.test.ts` também compara os dois snapshots com os `openapi.yaml` reais dos serviços (rode os testes com o repositório completo, pois lê `../rag_graph_engine/openapi.yaml` e `../contracts-worker/openapi.yaml`).
 
 ## Decisões e limites
 
