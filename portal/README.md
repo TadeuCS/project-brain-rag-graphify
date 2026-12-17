@@ -43,7 +43,8 @@ Todas têm estados de carregando, erro (com "Tentar novamente") e vazio. Tema cl
 
 **Engine (`rag_graph_engine`, porta 8000)**: `src/api/types.ts` espelha `rag_graph_engine/openapi.yaml` (branch `feat/phase-3b-hybrid-search`);
 uma cópia está em `src/test/openapi.snapshot.yaml` e `src/test/contract.test.ts` valida fixtures e mock contra as chaves `required` dela.
-Para atualizar: `git show feat/phase-3b-hybrid-search:rag_graph_engine/openapi.yaml > src/test/openapi.snapshot.yaml`.
+O teste também compara o enum de `node_type` com `NODE_TYPES`, `minimum`/`maximum`/`default` de `top_k` e `depth` com cliente e mock, e os TIPOS dos campos (string/number/array/nullable) em fixtures e mock.
+Para atualizar: `git show feat/phase-3b-hybrid-search:rag_graph_engine/openapi.yaml > src/test/openapi.snapshot.yaml` e rode `npm test`.
 
 - `GET /search?q=&top_k=` (`top_k` 1–50, padrão 5): `doc_id`, `feature_id`, `bm25_score`, `vector_score`, `citation {file, rule_id|null, version, text}`.
 - `GET /graph` e `GET /graph/subgraph?node=&depth=` (`depth` 1–5, padrão 3): nós com `node_type` (Feature, BusinessRule, JavaService, PostgresTable, SqsQueue, ContractProvider) e `metadata` (Feature: `version, owner, rules_path, spec_path`; BusinessRule: campos da regra + `feature, version, source_path`; demais tipos: `{}`). A UI mostra o arquivo de `file ?? source_path ?? rules_path ?? spec_path` e a descrição de `description ?? title`; arestas com `relation`.
@@ -54,6 +55,8 @@ do `contracts-worker` ainda em backlog, numa base separada (`VITE_CONTRACTS_API_
 
 ## Decisões e limites
 
+- **Produção:** `/api` e `/contracts-api` são proxies do servidor de desenvolvimento do Vite. Em produção é preciso configurar proxy reverso próprio (ou `VITE_API_BASE_URL` / `VITE_CONTRACTS_API_URL` apontando para as APIs) e CORS nas APIs.
+- **Mobile:** verificação de overflow horizontal em 390px com `npm run check:mobile` (precisa de `npm run mock` e `npm run dev` de pé; `BASE_URL`, `CHROMIUM_PATH` e `SHOTS_DIR` opcionais). No mobile o grafo rola horizontalmente dentro do próprio container, em escala 1:1; rótulos truncados têm o texto completo em `<title>`.
 - Layout de grafo em colunas fixas, sem física nem zoom; adequado para dezenas de nós. Para grafos grandes, migrar para `reactflow`.
 - `GraphView` carrega o grafo inteiro; `getSubgraph` já existe no cliente mas ainda não é usado pela UI.
 - Sem testes e2e automatizados; os screenshots foram gerados com Playwright contra o mock.

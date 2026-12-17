@@ -26,7 +26,7 @@ export function ContractsView({ client = api }: { client?: ApiClient }) {
           ))}
         </select>
       </div>
-      <StateView state={state} onRetry={reload} emptyMessage="" >
+      <StateView state={state} onRetry={reload} emptyMessage="">
         {(all) => {
           const rows = filter ? all.filter((c) => c.status === filter) : all;
           if (rows.length === 0) return <p className="state">Nenhum contrato encontrado.</p>;
