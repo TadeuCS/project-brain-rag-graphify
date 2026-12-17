@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { api, type ApiClient } from '../api/client';
 import { metaText, nodeDescription, nodeFile, type GraphEdge, type GraphNode, type NodeType } from '../api/types';
 import { useAsync } from '../hooks/useAsync';
@@ -63,7 +63,10 @@ function GraphCanvas({ nodes, edges, hidden, selected, onToggle, onSelect }: Can
           ))}
         </fieldset>
         <div className="graph-scroll">
-          <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Grafo de features, regras e dependências">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            style={{ '--graph-w': `${width}px` } as CSSProperties}
+            role="group" aria-label="Grafo de features, regras e dependências">
             {edges.map((e) => {
               const a = positions[e.source];
               const b = positions[e.target];

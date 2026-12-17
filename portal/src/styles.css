@@ -33,11 +33,12 @@ h2 { margin: 0 0 16px; font-size: 22px; letter-spacing: -0.015em; }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 0; padding: 0; margin: 0 0 16px; }
+.filters { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 0; padding: 0; margin: 0 0 16px; }
 .filters legend { font-weight: 600; margin-bottom: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); border-left: 6px solid var(--c); }
 .type-Feature { --c: var(--Feature); } .type-BusinessRule { --c: var(--BusinessRule); } .type-JavaService { --c: var(--JavaService); }
 .type-PostgresTable { --c: var(--PostgresTable); } .type-SqsQueue { --c: var(--SqsQueue); } .type-ContractProvider { --c: var(--ContractProvider); }
+input[type='checkbox'] { accent-color: var(--accent); }
 select, input[type='search'] { font: inherit; padding: 9px 12px; min-height: 44px; border: 1px solid var(--field-border); border-radius: 8px; background: var(--surface); color: var(--text); }
 .graph-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .graph-scroll svg { display: block; width: 100%; min-width: 720px; height: auto; }
@@ -69,6 +70,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .badge[data-status='PENDING'] { --b: #8a5a00; } .badge[data-status='SENT'] { --b: #1d4ed8; }
 .badge[data-status='SIGNED'] { --b: #1d6b2f; } .badge[data-status='EXPIRED'] { --b: #5b6670; } .badge[data-status='FAILED'] { --b: #a4262c; }
 @media (max-width: 800px) {
-  .graph-layout { grid-template-columns: 1fr; } .details { position: static; }
+  .graph-layout { grid-template-columns: minmax(0, 1fr); } .details { position: static; }
+  .graph-scroll svg { min-width: var(--graph-w, 720px); } /* escala 1:1 no mobile: texto legivel, rolagem so no container */
   main { padding: 16px; } .topbar { padding: 12px 16px; }
 }
