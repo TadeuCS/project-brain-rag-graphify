@@ -30,6 +30,9 @@ public class AppConfig {
                 .endpointOverride(URI.create(props.aws().endpoint()))
                 .region(Region.of(props.aws().region()))
                 .forcePathStyle(true)
+                .overrideConfiguration(o -> o
+                        .apiCallTimeout(Duration.ofMillis(props.aws().apiCallTimeoutMs()))
+                        .apiCallAttemptTimeout(Duration.ofMillis(props.aws().apiCallAttemptTimeoutMs())))
                 .build();
     }
 

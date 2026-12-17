@@ -21,7 +21,7 @@ public final class TestFixtures {
     public static ContractsProperties props() {
         return new ContractsProperties(
                 new ContractsProperties.Aws("http://aws", "us-east-1", "bucket", "http://q/main",
-                        "http://q/dlq", 3, 0),
+                        "http://q/dlq", 3, 0, 4000, 2000),
                 new ContractsProperties.Provider("http://provider", 1000, 2000),
                 new ContractsProperties.EvolutionApi("http://evolution", "key", "bot", 1000, 2000),
                 new ContractsProperties.Idempotency(24),

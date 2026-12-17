@@ -37,6 +37,8 @@ class ContractsPropertiesBindingTest {
         assertThat(props.provider().readTimeoutMs()).isEqualTo(10000);
         assertThat(props.evolutionApi().connectTimeoutMs()).isEqualTo(5000);
         assertThat(props.evolutionApi().readTimeoutMs()).isEqualTo(10000);
+        assertThat(props.aws().apiCallTimeoutMs()).isEqualTo(10000);
+        assertThat(props.aws().apiCallAttemptTimeoutMs()).isEqualTo(5000);
         assertThat(props.reconciler().cron()).isEqualTo("0 */5 * * * *");
     }
 }

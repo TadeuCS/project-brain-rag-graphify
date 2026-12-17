@@ -14,12 +14,21 @@ public record ContractsProperties(
         Lock lock,
         int signatureTtlDays
 ) {
-    public record Aws(String endpoint, String region, String s3Bucket, String sqsQueueUrl,
-                      String dlqUrl, int maxReceiveCount, int waitTimeSeconds) {
-    }
-
     public static final int DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
     public static final int DEFAULT_READ_TIMEOUT_MS = 10_000;
+    public static final int DEFAULT_S3_CALL_TIMEOUT_MS = 10_000;
+    public static final int DEFAULT_S3_ATTEMPT_TIMEOUT_MS = 5_000;
+
+    /** The S3 timeouts bound the document upload, which runs while the contract lock is held. */
+    public record Aws(String endpoint, String region, String s3Bucket, String sqsQueueUrl,
+                      String dlqUrl, int maxReceiveCount, int waitTimeSeconds,
+                      int apiCallTimeoutMs, int apiCallAttemptTimeoutMs) {
+        public Aws {
+            apiCallTimeoutMs = apiCallTimeoutMs > 0 ? apiCallTimeoutMs : DEFAULT_S3_CALL_TIMEOUT_MS;
+            apiCallAttemptTimeoutMs = apiCallAttemptTimeoutMs > 0 ? apiCallAttemptTimeoutMs
+                    : DEFAULT_S3_ATTEMPT_TIMEOUT_MS;
+        }
+    }
 
     public record Provider(String baseUrl, int connectTimeoutMs, int readTimeoutMs) {
         public Provider {

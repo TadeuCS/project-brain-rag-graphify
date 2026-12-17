@@ -23,6 +23,8 @@ contracts:
     dlq-url: ${CONTRACTS_SQS_DLQ_URL:http://localhost:4566/000000000000/contract-signing-events-dlq}
     max-receive-count: ${CONTRACTS_SQS_MAX_RECEIVE_COUNT:3}
     wait-time-seconds: 10
+    api-call-timeout-ms: ${CONTRACTS_S3_CALL_TIMEOUT_MS:10000}
+    api-call-attempt-timeout-ms: ${CONTRACTS_S3_ATTEMPT_TIMEOUT_MS:5000}
   provider:
     base-url: ${CONTRACT_PROVIDER_URL:http://localhost:8089}
     connect-timeout-ms: ${CONTRACT_PROVIDER_CONNECT_TIMEOUT_MS:5000}

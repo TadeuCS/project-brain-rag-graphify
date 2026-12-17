@@ -1,8 +1,8 @@
 package com.portfolio.contracts.config;
 
 /**
- * The provider call runs while holding the contract lock. If all attempts plus backoff can outlast the lock TTL,
- * the lock expires mid-call and a second worker may start the same contract.
+ * The S3 upload and the provider call run while holding the contract lock. If the upload plus all provider
+ * attempts and backoff can outlast the lock TTL, the lock expires mid-call and a second worker may start the same contract.
  */
 public final class TimeoutBudget {
 
@@ -19,10 +19,12 @@ public final class TimeoutBudget {
             worstCaseMs += (long) backoff;
             backoff *= retry.multiplier();
         }
+        long s3Ms = props.aws().apiCallTimeoutMs();
+        worstCaseMs += s3Ms;
         long ttlMs = props.lock().ttlSeconds() * 1000L;
         if (worstCaseMs >= ttlMs) {
-            throw new IllegalStateException("Provider worst case (" + worstCaseMs + " ms: " + attempts
-                    + " attempts x (connect + read timeout) + backoff) must be lower than the lock TTL (" + ttlMs
+            throw new IllegalStateException("Provider + S3 worst case (" + worstCaseMs + " ms: " + attempts
+                    + " attempts x (connect + read timeout) + backoff + " + s3Ms + " ms S3 upload) must be lower than the lock TTL (" + ttlMs
                     + " ms); raise contracts.lock.ttl-seconds or lower the timeouts/attempts");
         }
     }

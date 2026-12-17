@@ -64,8 +64,9 @@ Variáveis relevantes (veja `application.yml`): `CONTRACTS_SQS_QUEUE_URL`, `CONT
 `CONTRACT_PROVIDER_URL`, `EVOLUTION_*`. O segredo HMAC nunca é versionado.
 
 Timeouts HTTP: `contracts.provider.connect-timeout-ms` / `read-timeout-ms` e `contracts.evolution-api.*` (padrão 5s e 10s).
-Na inicialização, `RedisContractLock` valida que `max-attempts x (connect + read) + backoff` do provedor seja menor que
-`contracts.lock.ttl-seconds` (padrão: 3 x 15s + 0,6s = 45,6s < 60s); caso contrário a aplicação não sobe, pois o lock
+O S3 usa `contracts.aws.api-call-timeout-ms` (total, padrão 10s) e `api-call-attempt-timeout-ms` (por tentativa, padrão 5s).
+Na inicialização, `RedisContractLock` valida que `max-attempts x (connect + read) + backoff` do provedor mais o
+`api-call-timeout-ms` do S3 seja menor que `contracts.lock.ttl-seconds` (padrão: 3 x 15s + 0,6s + 10s = 55,6s < 60s); caso contrário a aplicação não sobe, pois o lock
 expiraria no meio da chamada e outro worker poderia processar o mesmo contrato.
 
 Deduplicação no provedor: `createEnvelope` envia o header `Idempotency-Key` com o `contractNumber` (estável entre
