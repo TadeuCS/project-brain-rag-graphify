@@ -1,5 +1,7 @@
 # Project Brain RAG Graphify
 
+Base de conhecimento de regras de negócio (busca híbrida RAG + grafo) e um worker idempotente de assinatura de contratos, com portal web. Tudo sobe com um único `docker-compose.yml`.
+
 ![contracts-worker tests](https://img.shields.io/badge/contracts--worker%20tests-139%20passing-brightgreen)
 ![contracts-worker coverage](https://img.shields.io/badge/contracts--worker%20coverage-97.1%25-brightgreen)
 ![rag_graph_engine tests](https://img.shields.io/badge/rag__graph__engine%20tests-52%20passing-brightgreen)
@@ -15,7 +17,28 @@ cobertura de linhas. Para reproduzir, rode os comandos da seção [Testes](#test
 JaCoCo (`target/site/jacoco/jacoco.csv`), do `pytest --cov` e do `npm run test:coverage`. Cores: verde >= 90%,
 amarelo 80-89%, vermelho < 80%.
 
-Base de conhecimento de regras de negócio (RAG + grafo) e um worker de assinatura de contratos, com portal web.
+## Em 30 segundos
+
+- **Problema:** regras de negócio ficam espalhadas em specs, código e tabelas; e a assinatura de contratos precisa ser confiável mesmo com mensagens duplicadas e provedores instáveis.
+- **Solução:** três módulos que se integram por contratos OpenAPI: um engine Python (BM25 + vetor com fusão RRF e grafo Feature -> Regra -> Serviço -> Tabela -> Evento -> Provedor), um worker Java 21 / Spring Boot (SQS -> PDF no S3 -> provedor -> webhook) e um portal React.
+- **Diferencial técnico:** idempotência em duas camadas (`SETNX` no Redis + constraint única no Postgres), webhook com HMAC-SHA256 em tempo constante e testes de contrato que falham quando snapshot e `openapi.yaml` divergem.
+- **Medido:** 139 + 52 + 70 testes passando e cobertura de 97,1% / 98,0% / 98,8% (worker, engine, portal), com meta de 90% no build. Medição local, não do CI.
+
+## Destaques de engenharia
+
+| Decisão | Como é feita | Onde ver |
+|---|---|---|
+| Idempotência em duas camadas | `SETNX` com TTL no Redis e constraint única no Postgres; duplicata devolve o resultado anterior; lock por `contract_number` com compare-and-delete via Lua | [`contracts-worker/README.md`](contracts-worker/README.md) |
+| Entrega confiável | A mensagem SQS só é apagada após sucesso; ao atingir `max-receive-count` ou com JSON inválido vai para a DLQ e o contrato vira `FAILED` | [`contracts-worker/README.md`](contracts-worker/README.md), [`infra/localstack/init-aws.sh`](infra/localstack/init-aws.sh) |
+| Máquina de estados no domínio | Transições inválidas lançam `InvalidStatusTransitionException`; webhook e reconciliador as ignoram sem erro; o provedor tem a palavra final | [`contracts-worker/README.md`](contracts-worker/README.md) |
+| Webhook seguro | HMAC-SHA256 em tempo constante sobre os bytes brutos do corpo; sem segredo configurado, todo webhook é rejeitado | [`contracts-worker/README.md`](contracts-worker/README.md) |
+| Contract-first | Cada serviço mantém seu `openapi.yaml`; o portal compara snapshots com os arquivos reais e engine e worker validam as respostas reais contra o próprio contrato | [`ADR-0001`](docs/adr/0001-contrato-de-contratos-e-compose-unico.md), [`portal/src/test/contract.test.ts`](portal/src/test/contract.test.ts) |
+| DTO público enxuto | `GET /contracts` paginado (size 1-100) expõe `customerTier` e omite id, telefone e chave S3 | [`contracts-worker/openapi.yaml`](contracts-worker/openapi.yaml) |
+| Busca híbrida | BM25 + vetor fundidos por Reciprocal Rank Fusion (k = 60, pesos configuráveis); embeddings determinísticos e offline por padrão, `pgvector` opcional; SQL sempre parametrizado | [`rag_graph_engine/README.md`](rag_graph_engine/README.md) |
+| Compose endurecido | Imagens fixas, `mem_limit`, healthchecks, portas só em `127.0.0.1`; teste automatizado do próprio compose | [`docker-compose.yml`](docker-compose.yml), [`infra/tests/test_compose.py`](infra/tests/test_compose.py) |
+| Gate de qualidade no CI | Lint sem warnings, build, cobertura >= 90% (JaCoCo `check`, `fail_under`, `thresholds`) e resumo no Step Summary; o próprio workflow tem teste | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`infra/tests/test_ci_workflow.py`](infra/tests/test_ci_workflow.py) |
+
+## Arquitetura
 
 ```mermaid
 flowchart LR
@@ -27,6 +50,17 @@ flowchart LR
     Worker --> LS[LocalStack S3 e SQS]
     Worker --> WM[WireMock: D4Sign e DocuSign]
 ```
+
+O portal fala com dois backends independentes. O engine indexa as regras e specs de `domain/features/` e responde busca e grafo; o worker consome eventos de contrato, gera o PDF, cria o envelope no provedor e conclui o fluxo por webhook e reconciliação periódica. Em desenvolvimento, AWS e provedores são simulados por LocalStack e WireMock.
+
+## Stack
+
+| Camada | Tecnologia |
+|---|---|
+| Worker | Java 21, Spring Boot 3, Maven, JaCoCo |
+| Engine | Python 3.12, BM25 + vetor (RRF), `pgvector` |
+| Portal | React, TypeScript, Vite, Vitest, ESLint (Node 22.22.2) |
+| Infra local | Docker Compose, Postgres (pgvector), Redis, LocalStack (S3, SQS), WireMock |
 
 | Módulo | O que é | Doc |
 |---|---|---|
@@ -68,10 +102,28 @@ publica no Step Summary uma tabela de testes e cobertura (`scripts/ci_summary.py
 Contratos: o portal compara seus snapshots com os `openapi.yaml` reais (`portal/src/test/contract.test.ts`); o engine e o
 worker validam as respostas reais contra o próprio `openapi.yaml`.
 
-## Backlog
+## Estado e limitações
+
+Projeto de portfólio, rodando apenas em ambiente local. Nada foi publicado ou implantado, e o repositório ainda não tem remoto: o workflow de CI nunca rodou no GitHub; os números acima vêm de medição local.
 
 - `GET /contracts` sem autenticação e sem paginação na UI do portal (só a primeira página de 100).
 - Dockerfiles do worker e do portal ainda sem build de ponta a ponta validado; Sonar e testes e2e com a stack de pé pendentes.
 - Teste de integração com Redis, Postgres e SQS reais (hoje H2 e mocks).
 - WireMock não imita a Evolution API; segredo HMAC e senhas do compose são só para desenvolvimento.
-- Decisões: [`docs/adr/`](docs/adr/0001-contrato-de-contratos-e-compose-unico.md).
+- Embeddings padrão são por hash de tokens (determinísticos, sem modelo real); para um modelo real, implemente `EmbeddingProvider`.
+
+## Estrutura
+
+```text
+contracts-worker/   worker Java (Spring Boot) e openapi.yaml
+rag_graph_engine/   engine Python: busca híbrida, grafo, API
+portal/             UI React + TypeScript
+domain/features/    specs e regras (contract-signing, rag-governance)
+infra/              init.sql, LocalStack, WireMock, testes do compose
+docs/adr/           decisões de arquitetura
+scripts/            ci_summary.py, bootstrap-dev.sh
+```
+
+Decisões: [`docs/adr/`](docs/adr/0001-contrato-de-contratos-e-compose-unico.md).
+
+Autor: Tadeu Sousa.
