@@ -121,20 +121,34 @@ public class ContractRecord {
         return expiresAt;
     }
 
+    public static ContractRecord pending(ContractEvent event, Instant now, Instant expiresAt) {
+        return new ContractRecord(event.contractId(), event.contractNumber(), event.customerTier(),
+                event.provider(), null, null, event.recipientPhone(), ContractStatus.PENDING, now, now, expiresAt);
+    }
+
     public void markSent(String envelopeId, String s3Key, Instant now) {
+        transitionTo(ContractStatus.SENT, now);
         this.externalEnvelopeId = envelopeId;
         this.s3DocumentKey = s3Key;
-        this.status = ContractStatus.SENT;
-        this.updatedAt = now;
     }
 
     public void markSigned(Instant now) {
-        this.status = ContractStatus.SIGNED;
-        this.updatedAt = now;
+        transitionTo(ContractStatus.SIGNED, now);
     }
 
     public void markExpired(Instant now) {
-        this.status = ContractStatus.EXPIRED;
+        transitionTo(ContractStatus.EXPIRED, now);
+    }
+
+    public void markFailed(Instant now) {
+        transitionTo(ContractStatus.FAILED, now);
+    }
+
+    public void transitionTo(ContractStatus target, Instant now) {
+        if (!status.canTransitionTo(target)) {
+            throw new InvalidStatusTransitionException(status, target);
+        }
+        this.status = target;
         this.updatedAt = now;
     }
 }
